@@ -52,7 +52,7 @@ def test_a_failed_run_still_leaves_a_trace(seeded: Settings) -> None:
 
 def test_an_answer_does_not_depend_on_its_trace(seeded: Settings) -> None:
     agent = make_agent(seeded, [proposal("SELECT 1")])
-    agent.traces._conninfo = "host=127.0.0.1 port=1 connect_timeout=1"
+    agent.traces._settings = seeded.model_copy(update={"db_port": 1, "connect_timeout_s": 1})
     assert agent.ask("anything", actor="t").status is Status.ANSWERED
 
 

@@ -2,6 +2,23 @@
 
 Each version is a git tag.
 
+## v11 - Operations
+
+**Added**
+- `docker compose --profile app up`: two API copies behind a proxy, a worker, Prometheus with
+  five alerts, and a Grafana dashboard.
+- Rate limits shared by all processes, and a limit per user in the API.
+- Connection pools, numbered migrations and `/metrics`.
+- A scripted demo model, so everything can be tried without an API key.
+- Load test, backup with a tested restore, and a runbook. CI builds and scans the image.
+
+**Changed**
+- Pacing of model calls moved from memory to PostgreSQL.
+
+**Not done**
+- Redis and OpenTelemetry, which were in the plan. JOURNEY.md explains why.
+- Cloud deployment.
+
 ## v10 - API, users and scheduled questions
 
 **Added**

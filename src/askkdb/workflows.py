@@ -9,20 +9,21 @@ safely, and at a few jobs a minute there is no reason to run Kafka as well.
 """
 
 import hashlib
+from contextlib import AbstractContextManager
 from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-import psycopg
 import structlog
 from psycopg.rows import class_row, dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from askkdb.config import DbRole, Settings
-from askkdb.db.connection import DatabaseUnavailableError, connect
+from askkdb.db.connection import Conn, DatabaseUnavailableError, connect
 from askkdb.db.executor import QueryError, check_cost, run_query
 from askkdb.db.introspect import read_schema, schema_fingerprint
+from askkdb.metrics import JOBS, JOBS_WAITING, OLDEST_JOB
 from askkdb.periods import find_periods, uses
 from askkdb.proposal import Param, ParamValue, bind
 from askkdb.safety.policy import POLICY_VERSION, Kind, PolicyViolationError, review
@@ -131,8 +132,8 @@ class WorkflowStore:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    def _connect(self) -> psycopg.Connection[Any]:
-        return psycopg.connect(self._settings.conninfo(DbRole.CONTROL))
+    def _connect(self) -> AbstractContextManager[Conn]:
+        return connect(self._settings, DbRole.CONTROL)
 
     def save(
         self,
@@ -252,6 +253,17 @@ class WorkflowStore:
             conn.execute("DELETE FROM jobs WHERE finished_at < %s", [now - KEEP_RESULTS])
         return created
 
+    def measure_queue(self, now: datetime) -> None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT count(*), min(ready_at) FROM jobs"
+                " WHERE status IN ('waiting', 'running') AND ready_at <= %s",
+                [now],
+            ).fetchone()
+        assert row is not None
+        JOBS_WAITING.set(row[0])
+        OLDEST_JOB.set((now - row[1]).total_seconds() if row[1] else 0)
+
     def _claim(self, now: datetime) -> tuple[UUID, datetime, int] | None:
         """Take one job for the length of a lease. A crashed worker's job comes back."""
         with self._connect() as conn:
@@ -284,6 +296,8 @@ class WorkflowStore:
             ready_at = now + timedelta(minutes=2**attempt)
         except (QueryError, PolicyViolationError, WorkflowError) as exc:
             status, error = "failed", str(exc)
+        if status != "waiting":
+            JOBS.labels(status).inc()
         if status == "failed":
             log.error("workflow_failed", workflow_id=str(workflow_id), slot=slot.isoformat())
         with self._connect() as conn:

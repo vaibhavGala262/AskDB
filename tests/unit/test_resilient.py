@@ -1,5 +1,6 @@
 import pytest
 
+from askkdb.limits import Limits, LocalWindow
 from askkdb.llm.base import (
     LLMAuthError,
     LLMBadRequestError,
@@ -11,7 +12,7 @@ from askkdb.llm.base import (
     Usage,
 )
 from askkdb.llm.fake import FakeLLM, ScriptStep
-from askkdb.llm.resilient import Limits, ResilientLLM, Route
+from askkdb.llm.resilient import ResilientLLM, Route
 
 DOWN = LLMUnavailableError("down")
 REQUEST = LLMRequest(messages=[Message(role="user", content="hi")], purpose="test")
@@ -33,7 +34,9 @@ class Time:
 
 
 def build(time: Time, *scripts: list[ScriptStep], limits: Limits | None = None) -> ResilientLLM:
-    routes = [Route(FakeLLM(script), limits or Limits(100)) for script in scripts]
+    routes = [
+        Route(FakeLLM(script), LocalWindow(limits or Limits(100), time.clock)) for script in scripts
+    ]
     return ResilientLLM(routes, clock=time.clock, sleep=time.sleep, jitter=lambda: 1.0)
 
 

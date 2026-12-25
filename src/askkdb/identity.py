@@ -2,13 +2,14 @@
 
 import hashlib
 import secrets
+from contextlib import AbstractContextManager
 from enum import StrEnum
-from typing import Any
 
 import psycopg
 from pydantic import BaseModel
 
 from askkdb.config import DbRole, Settings
+from askkdb.db.connection import Conn, connect
 
 
 class Role(StrEnum):
@@ -32,10 +33,10 @@ def _hash(key: str) -> str:
 
 class UserStore:
     def __init__(self, settings: Settings) -> None:
-        self._conninfo = settings.conninfo(DbRole.CONTROL)
+        self._settings = settings
 
-    def _connect(self) -> psycopg.Connection[Any]:
-        return psycopg.connect(self._conninfo)
+    def _connect(self) -> AbstractContextManager[Conn]:
+        return connect(self._settings, DbRole.CONTROL)
 
     def add(self, name: str, role: Role) -> str:
         """Create a user and return their API key. Only its hash is kept."""

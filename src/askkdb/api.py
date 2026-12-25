@@ -1,5 +1,6 @@
 """HTTP API. The same agent as the CLI, plus the question of who is asking."""
 
+import math
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -8,8 +9,9 @@ from uuid import UUID
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
 
 from askkdb.agent.service import Agent, RunBusyError, UnknownRunError, open_agent
@@ -18,8 +20,10 @@ from askkdb.config import DbRole, Settings
 from askkdb.db.connection import DatabaseUnavailableError, connect
 from askkdb.errors import USER_FACING
 from askkdb.identity import Role, User, UserStore
+from askkdb.limits import Limits, SharedWindow
 from askkdb.llm.base import LLMClient, LLMError, LLMRateLimitError
 from askkdb.llm.usage import DailyLimitError
+from askkdb.metrics import LIMITED
 from askkdb.safety.question import MAX_QUESTION_LENGTH, InvalidQuestionError
 from askkdb.workflows import Schedule, Workflow, WorkflowError, WorkflowStore
 
@@ -104,6 +108,15 @@ def create_app(
     Approver = Annotated[User, Depends(current_approver)]
     TheAgent = Annotated[Agent, Depends(the_agent)]
 
+    def within_limit(user: User) -> None:
+        """One person's script must not use up the model limit everybody shares."""
+        wait, _ = SharedWindow(settings, f"user:{user.name}", Limits(settings.user_rpm)).take()
+        if wait:
+            LIMITED.inc()
+            raise HTTPException(
+                429, "Too many questions. Wait a moment.", {"Retry-After": str(math.ceil(wait))}
+            )
+
     def own_run(run_id: str, agent: Agent, user: User) -> None:
         # The same reply for "not yours" and "does not exist", so ids cannot be probed.
         if agent.owner(run_id) != user.name:
@@ -124,6 +137,7 @@ def create_app(
 
     @app.post("/v1/questions")
     def ask(body: Question, user: Caller, agent: TheAgent) -> Outcome:
+        within_limit(user)
         return agent.ask(body.question, actor=user.name)
 
     @app.get("/v1/runs/{run_id}")
@@ -135,6 +149,7 @@ def create_app(
     @app.post("/v1/runs/{run_id}/answer")
     def answer(run_id: str, body: Answer, user: Caller, agent: TheAgent) -> Outcome:
         own_run(run_id, agent, user)
+        within_limit(user)
         return agent.answer(run_id, body.answer)
 
     @app.get("/v1/approvals")
@@ -201,6 +216,11 @@ def create_app(
         workflows.pause(workflow.workflow_id, "Paused by its owner.")
         return workflows.get(workflow_id, user.name)
 
+    @app.get("/metrics", include_in_schema=False)
+    def metrics() -> Response:
+        """For Prometheus. The proxy does not pass this path on to the outside."""
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
     @app.get("/healthz")
     def healthy() -> dict[str, str]:
         """The process is up. Does not look at the databases: restarting would not fix them."""
@@ -212,7 +232,7 @@ def create_app(
         try:
             with connect(settings, DbRole.READER) as conn:
                 conn.execute("SELECT 1")
-            with psycopg.connect(settings.conninfo(DbRole.CONTROL)) as conn:
+            with connect(settings, DbRole.CONTROL) as conn:
                 conn.execute("SELECT 1")
         except (DatabaseUnavailableError, psycopg.Error) as exc:
             raise HTTPException(503, "A database is not reachable.") from exc

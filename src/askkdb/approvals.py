@@ -2,16 +2,16 @@
 
 import hashlib
 import json
+from contextlib import AbstractContextManager
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
-import psycopg
 from psycopg.rows import class_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel
 
 from askkdb.config import DbRole, Settings
+from askkdb.db.connection import Conn, connect
 from askkdb.db.writes import Effects
 from askkdb.proposal import Param
 
@@ -51,10 +51,10 @@ class Approval(BaseModel):
 
 class ApprovalStore:
     def __init__(self, settings: Settings) -> None:
-        self._conninfo = settings.conninfo(DbRole.CONTROL)
+        self._settings = settings
 
-    def _connect(self) -> psycopg.Connection[Any]:
-        return psycopg.connect(self._conninfo)
+    def _connect(self) -> AbstractContextManager[Conn]:
+        return connect(self._settings, DbRole.CONTROL)
 
     def create(self, approval: Approval) -> None:
         """Save a request. Saving the same one twice is harmless."""

@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
 
-    llm_provider: Literal["gemini", "groq"] = "gemini"
+    llm_provider: Literal["gemini", "groq", "demo"] = "gemini"
     gemini_model: str = "gemini-3.5-flash-lite"
     groq_model: str = "openai/gpt-oss-120b"
     llm_timeout_s: float = Field(default=30.0, gt=0)
@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     gemini_rpm: int = Field(default=10, ge=1)
     groq_rpm: int = Field(default=10, ge=1)
     groq_tpm: int = Field(default=8_000, ge=1)
+    demo_latency_s: float = Field(default=0.0, ge=0)
     max_daily_tokens: int = Field(default=200_000, ge=0)
 
     # Hard ceilings for one question, however the agent loops.
@@ -73,6 +74,8 @@ class Settings(BaseSettings):
     # In planner units. Ordinary questions on the demo data cost under 500.
     max_plan_cost: float = Field(default=100_000, gt=0)
 
+    # Questions one user may ask per minute through the API.
+    user_rpm: int = Field(default=20, ge=1)
     log_level: Literal["debug", "info", "warning", "error"] = "warning"
 
     # "Today" for relative dates. The demo data is fixed in time, so this is too.

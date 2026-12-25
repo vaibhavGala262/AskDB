@@ -146,7 +146,9 @@ def test_ready_only_when_the_databases_answer(
 ) -> None:
     client = serve()
     assert client.get("/readyz").status_code == 200
-    broken = create_app(seeded.model_copy(update={"db_port": 1}), FakeLLM([]))
+    broken = create_app(
+        seeded.model_copy(update={"db_port": 1, "connect_timeout_s": 1}), FakeLLM([])
+    )
     unreachable = TestClient(broken)  # without its start-up, which also needs the database
     assert unreachable.get("/healthz").status_code == 200
     assert unreachable.get("/readyz").status_code == 503

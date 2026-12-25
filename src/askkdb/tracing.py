@@ -18,6 +18,8 @@ from sqlglot import exp
 from sqlglot.errors import SqlglotError
 
 from askkdb.config import DbRole, Settings
+from askkdb.db.connection import DatabaseUnavailableError, connect
+from askkdb.metrics import observe_turn
 
 log = structlog.get_logger("askkdb")
 
@@ -43,7 +45,7 @@ def without_values(sql: str) -> str:
 
 class TraceStore:
     def __init__(self, settings: Settings) -> None:
-        self._conninfo = settings.conninfo(DbRole.CONTROL)
+        self._settings = settings
 
     @contextmanager
     def turn(self, run_id: str) -> Iterator[None]:
@@ -59,7 +61,9 @@ class TraceStore:
             raise
         finally:
             _events.reset(token)
-            duration_ms = round((time.perf_counter() - started) * 1000)
+            seconds = time.perf_counter() - started
+            observe_turn(events, seconds, error)
+            duration_ms = round(seconds * 1000)
             tokens = sum(e.get("tokens", 0) for e in events)
             events.append(
                 {"step": "turn_ended", "at": time.time(), "ms": duration_ms, "error": error}
@@ -70,18 +74,18 @@ class TraceStore:
     def _save(self, run_id: str, events: list[dict[str, Any]]) -> None:
         rows = [(run_id, e.pop("step"), e.pop("at"), Jsonb(e)) for e in events]
         try:
-            with psycopg.connect(self._conninfo) as conn, conn.cursor() as cursor:
+            with connect(self._settings, DbRole.CONTROL) as conn, conn.cursor() as cursor:
                 cursor.executemany(
                     "INSERT INTO trace_events (run_id, step, at, data)"
                     " VALUES (%s, %s, to_timestamp(%s), %s)",
                     rows,
                 )
-        except psycopg.Error as exc:
+        except (psycopg.Error, DatabaseUnavailableError) as exc:
             # Losing a trace is better than failing a run that worked.
             log.warning("trace_not_saved", run_id=run_id, error=type(exc).__name__)
 
     def read(self, run_id: str) -> list[tuple[Any, ...]]:
-        with psycopg.connect(self._conninfo) as conn:
+        with connect(self._settings, DbRole.CONTROL) as conn:
             return conn.execute(
                 "SELECT at, step, data FROM trace_events WHERE run_id = %s ORDER BY id", [run_id]
             ).fetchall()

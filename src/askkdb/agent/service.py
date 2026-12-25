@@ -3,7 +3,6 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
-from importlib import resources
 from typing import Any, cast
 from uuid import uuid4
 
@@ -140,15 +139,6 @@ class Agent:
                 "run_id": run_id,
             }
         )
-
-
-def prepare_control_database(settings: Settings) -> None:
-    """Create the agent's own tables. Safe to run every time."""
-    script = resources.files("askkdb.db.sql").joinpath("control.sql").read_bytes()
-    with psycopg.connect(settings.conninfo(DbRole.CONTROL)) as conn:
-        conn.execute(script)
-    with PostgresSaver.from_conn_string(settings.conninfo(DbRole.CONTROL)) as saver:
-        saver.setup()
 
 
 @contextmanager

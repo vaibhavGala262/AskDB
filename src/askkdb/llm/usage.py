@@ -7,9 +7,8 @@ would start from zero every time.
 from datetime import UTC, date, datetime
 from typing import Any
 
-import psycopg
-
 from askkdb.config import DbRole, Settings
+from askkdb.db.connection import connect
 from askkdb.llm.base import LLMClient, LLMError, LLMRequest, LLMResponse
 
 
@@ -31,14 +30,14 @@ class DailyLimitedLLM:
     def __init__(self, client: LLMClient, settings: Settings) -> None:
         self._client = client
         self._limit = settings.max_daily_tokens
-        self._conninfo = settings.conninfo(DbRole.CONTROL)
+        self._settings = settings
 
     @property
     def name(self) -> str:
         return self._client.name
 
     def complete(self, request: LLMRequest) -> LLMResponse:
-        with psycopg.connect(self._conninfo) as conn:
+        with connect(self._settings, DbRole.CONTROL) as conn:
             row = conn.execute(
                 "SELECT coalesce(sum(input_tokens + output_tokens), 0) FROM llm_usage"
                 " WHERE day = %s",
@@ -49,7 +48,7 @@ class DailyLimitedLLM:
                 f"Today's limit of {self._limit:,} tokens is used up. It resets at midnight UTC."
             )
         response = self._client.complete(request)
-        with psycopg.connect(self._conninfo) as conn:
+        with connect(self._settings, DbRole.CONTROL) as conn:
             conn.execute(
                 """INSERT INTO llm_usage AS u (day, model, calls, input_tokens, output_tokens)
                    VALUES (%s, %s, 1, %s, %s)
@@ -67,7 +66,7 @@ class DailyLimitedLLM:
 
 
 def read_usage(settings: Settings, days: int = 7) -> list[tuple[Any, ...]]:
-    with psycopg.connect(settings.conninfo(DbRole.CONTROL)) as conn:
+    with connect(settings, DbRole.CONTROL) as conn:
         return conn.execute(
             "SELECT day, model, calls, input_tokens, output_tokens FROM llm_usage"
             " WHERE day > %s::date - %s::int ORDER BY day DESC, model",

@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.27",
     "langgraph>=1.3.6",
     "langgraph-checkpoint-postgres>=3.3.0",
+    "prometheus-client>=0.27.0",
     "psycopg-pool>=3.3.4",
     "psycopg[binary]>=3.2",
     "pydantic>=2.9",
@@ -53,6 +54,7 @@ ignore = ["S101", "SIM905"]
 "tests/**" = ["S"]
 # Built from our own definitions file, and every string goes through the policy engine.
 "src/askkdb/semantic/layer.py" = ["S608"]
+"src/askkdb/llm/demo.py" = ["S608"] # fixed strings, no input
 "src/askkdb/db/seed.py" = ["S311"] # seeded pseudo-randomness is the point
 
 [tool.mypy]

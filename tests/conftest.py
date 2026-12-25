@@ -8,9 +8,10 @@ import psycopg
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
-from askkdb.agent.service import Agent, prepare_control_database
+from askkdb.agent.service import Agent
 from askkdb.agent.state import Outcome
 from askkdb.config import DbRole, Settings
+from askkdb.db.migrate import migrate
 from askkdb.db.seed import reset_database
 from askkdb.llm.fake import FakeLLM, ScriptStep
 
@@ -26,7 +27,7 @@ def settings() -> Settings:
 def seeded(settings: Settings) -> Settings:
     try:
         reset_database(settings.conninfo(DbRole.OWNER))
-        prepare_control_database(settings)
+        migrate(settings)
     except psycopg.OperationalError as exc:
         # Fail rather than skip: a silently skipped safety test looks like a pass.
         pytest.fail(f"test database unavailable, run `docker compose up -d --wait`: {exc}")

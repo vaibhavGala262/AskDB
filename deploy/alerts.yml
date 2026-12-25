@@ -1,0 +1,27 @@
+# Each alert has a section with the same name in docs/RUNBOOK.md.
+groups:
+  - name: askkdb
+    rules:
+      - alert: ServerDown
+        expr: up == 0 or absent(up{job="api"})
+        for: 1m
+        annotations: {summary: "{{ $labels.job }} is not answering"}
+      - alert: ManyFailedRuns
+        expr: |
+          sum(rate(askkdb_turns_total{outcome=~".*Error|failed"}[10m]))
+            / sum(rate(askkdb_turns_total[10m])) > 0.2
+          and sum(increase(askkdb_turns_total[10m])) > 10
+        for: 5m
+        annotations: {summary: "More than 20% of runs end in an error"}
+      - alert: ModelProviderTrouble
+        expr: sum by (model) (increase(askkdb_llm_problems_total[10m])) > 10
+        for: 5m
+        annotations: {summary: "{{ $labels.model }} keeps failing or refusing calls"}
+      - alert: AnswersAreSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(askkdb_turn_seconds_bucket[10m]))) > 20
+        for: 10m
+        annotations: {summary: "5% of turns take longer than 20 seconds"}
+      - alert: WorkflowsAreStuck
+        expr: askkdb_workflow_oldest_job_seconds > 600 or time() - askkdb_worker_last_loop_timestamp > 120
+        for: 1m
+        annotations: {summary: "Scheduled jobs are not being run"}

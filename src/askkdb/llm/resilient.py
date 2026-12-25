@@ -5,16 +5,17 @@
 Pacing avoids most rate limit errors, retries cover short faults, and the circuit breaker
 stops us from making every user wait for a provider that is down.
 
-State is held in memory, so it covers one process.
+Pacing is shared between processes through `Window`. The circuit breaker is not: each process
+finds out for itself within three calls, which is cheaper than asking the database every time.
 """
 
 import random
 import threading
 import time
-from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from askkdb.limits import Window
 from askkdb.llm.base import (
     LLMAuthError,
     LLMClient,
@@ -26,44 +27,16 @@ from askkdb.llm.base import (
 )
 from askkdb.tracing import record
 
-_WINDOW_S = 60.0
-
-
-@dataclass(frozen=True)
-class Limits:
-    requests_per_minute: int
-    tokens_per_minute: int | None = None
-
 
 @dataclass
 class Route:
-    """One provider and what we know about its current state."""
+    """One provider and what this process knows about its current state."""
 
     client: LLMClient
-    limits: Limits
-    # When each recent request was made, and the tokens it used.
-    recent: deque[list[float]] = field(default_factory=deque)
+    window: Window
     failures: int = 0
     blocked_until: float = 0.0
     lock: threading.Lock = field(default_factory=threading.Lock)
-
-    def reserve(self, now: float, estimate: int) -> tuple[float, list[float] | None]:
-        """Take a slot now, or say how long to wait for one."""
-        with self.lock:
-            while self.recent and self.recent[0][0] <= now - _WINDOW_S:
-                self.recent.popleft()
-            wait = max(0.0, self.blocked_until - now)
-            if len(self.recent) >= self.limits.requests_per_minute:
-                wait = max(wait, self.recent[0][0] + _WINDOW_S - now)
-            limit = self.limits.tokens_per_minute
-            used = sum(tokens for _, tokens in self.recent)
-            if limit is not None and self.recent and used + estimate > limit:
-                wait = max(wait, self.recent[0][0] + _WINDOW_S - now)
-            if wait > 0:
-                return wait, None
-            slot = [now, float(estimate)]
-            self.recent.append(slot)
-            return 0.0, slot
 
 
 class ResilientLLM:
@@ -109,7 +82,7 @@ class ResilientLLM:
         estimate = 1 + sum(len(m.content) for m in request.messages) // 4
         attempt = 0
         while True:
-            slot = self._wait_for_slot(route, estimate, deadline)
+            ticket = self._wait_for_slot(route, estimate, deadline)
             try:
                 response = route.client.complete(request)
             except (LLMRateLimitError, LLMUnavailableError) as exc:
@@ -124,16 +97,18 @@ class ResilientLLM:
                 record("llm_retry", model=route.client.name, error=type(exc).__name__)
                 self._sleep(delay)
             else:
+                route.window.settle(ticket, response.usage.total)
                 with route.lock:
-                    slot[1] = float(response.usage.total)
                     route.failures, route.blocked_until = 0, 0.0
                 return response
 
-    def _wait_for_slot(self, route: Route, estimate: int, deadline: float) -> list[float]:
+    def _wait_for_slot(self, route: Route, estimate: int, deadline: float) -> int:
         while True:
-            wait, slot = route.reserve(self._clock(), estimate)
-            if slot is not None:
-                return slot
+            wait = route.blocked_until - self._clock()
+            if wait <= 0:
+                wait, ticket = route.window.take(estimate)
+                if ticket:
+                    return ticket
             if self._clock() + wait > deadline:
                 raise LLMRateLimitError(
                     "The model is busy or over its limit. Try again in a minute.", wait

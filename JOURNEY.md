@@ -415,3 +415,49 @@ security.
 
 **How I know the tests work.** I removed four safeguards in turn: the second-person rule, the
 run lock, the pause on change and the lease. Each time a test failed.
+
+## v11: Operations
+
+**Problem.** It worked on one laptop as one process. Two copies would each count to 10 model
+calls a minute and together make 20. Nobody would notice if the worker stopped.
+
+**Solution.** Two API copies behind a proxy, a worker, shared limits, pools, metrics, alerts, a
+runbook, and a backup that restores itself to prove that it works.
+
+**Where I changed the plan**
+
+- *No Redis.* It was planned for shared limits. But the limit is about ten calls a minute, and
+  the agent cannot work without PostgreSQL anyway. Redis would add a second thing that can fail and
+  a question about what to do when it does. A table and a lock per key are enough.
+- *No OpenTelemetry.* It is for following a request through many services. Here there is one, and
+  v8 already records every step. Metrics come from those same events, so the two cannot disagree.
+
+**What the failure drill found.** All tests passed. Then I ran 20 users and killed a server.
+
+| Found | Cause | Fix |
+|---|---|---|
+| Every request failed after a restart | The proxy looked up addresses only once, at start | Look them up again every 5 seconds |
+| Some requests timed out | Waiting 2 s for a dead server, while addresses changed every 2 s | Give up on connecting after 0.3 s |
+| The day's token limit was used up | Imaginary demo tokens were counted as real | The demo model skips that limit |
+| 40 users were slower than 20 | The load test itself, which built a client per user | One shared client |
+
+After that, stopping a copy on purpose lost no requests. Killing one lost only the ten or so it
+was working on.
+
+**Measured.** Two copies answer about 24 questions a second when the model takes 0.5 s. One question
+costs roughly 50 to 90 ms of CPU, and a Python process runs one thread at a time, so that is about
+12 per copy. I did not tune it further. Free model tiers allow about ten calls a *minute*, so the
+provider is the limit long before this code is.
+
+**Decisions**
+
+- *`/healthz` does not check the database.* Restarting a healthy server because the database is
+  down only makes an outage worse. `/readyz` does check it.
+- *The proxy never repeats a question that was already sent.* It could be paid for twice.
+- *No user names or run ids in metrics.* Each would create a new time series, and leak names.
+- *Prepared statements are off.* They break on a pooled connection when a table changes.
+- *The containers* run without root, on a read-only file system, and never receive the database
+  administrator's password.
+
+**Not done.** Cloud deployment and TLS. The accuracy with a real model is still unmeasured, and that
+matters more than anything left on this list.

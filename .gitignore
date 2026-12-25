@@ -10,3 +10,4 @@ htmlcov/
 dist/
 evals/reports/tmp/
 graphify-out/
+backups/

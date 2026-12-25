@@ -12,20 +12,22 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
-import psycopg
 import structlog
 import typer
 from langgraph.checkpoint.memory import InMemorySaver
+from prometheus_client import start_http_server
 from rich.console import Console
 from rich.markup import escape
 from rich.syntax import Syntax
 from rich.table import Column, Table
 
-from askkdb.agent.service import Agent, open_agent, prepare_control_database
+from askkdb.agent.service import Agent, open_agent
 from askkdb.agent.state import Outcome, PendingApproval, Status
 from askkdb.approvals import ApprovalStore
 from askkdb.config import DbRole, Settings, get_settings
+from askkdb.db.connection import DatabaseUnavailableError
 from askkdb.db.executor import QueryResult
+from askkdb.db.migrate import migrate
 from askkdb.db.seed import reset_database
 from askkdb.errors import USER_FACING
 from askkdb.evaluation import EVAL_DIR, Grade, Report, baseline_path, evaluate, load_items
@@ -34,6 +36,7 @@ from askkdb.llm.base import LLMClient
 from askkdb.llm.factory import LazyClient, build_models, model_name, other_provider
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
 from askkdb.llm.usage import read_usage
+from askkdb.metrics import WORKER_SEEN
 from askkdb.tracing import TraceStore
 from askkdb.workflows import WorkflowStore
 
@@ -83,7 +86,7 @@ def _models(settings: Settings) -> tuple[LLMClient, LLMClient | None]:
 @contextmanager
 def _agent() -> Iterator[Agent]:
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
     llm, fallback = _models(settings)
     with _friendly_errors(), open_agent(settings, llm, fallback=fallback) as agent:
         yield agent
@@ -186,7 +189,7 @@ def reject(run_id: str) -> None:
 def pending() -> None:
     """List changes waiting for approval."""
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
     # The full id, because it has to be copied into `approve`.
     table = Table(Column("run", min_width=32), "asked by", "rows", "expires", "statement")
     for item in ApprovalStore(settings).pending(datetime.now(UTC)):
@@ -212,7 +215,7 @@ def trace(run_id: str) -> None:
 def usage() -> None:
     """Show tokens used in the last week."""
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
     table = Table("day", "model", "calls", "input tokens", "output tokens")
     for row in read_usage(settings):
         table.add_row(*map(str, row))
@@ -234,7 +237,7 @@ def run_eval(
     same command continues tomorrow from where it stopped.
     """
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
     with _friendly_errors():
         llm = RecordedLLM(
             EVAL_DIR / "recordings",
@@ -286,16 +289,25 @@ def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
     from askkdb.api import create_app
 
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
     llm, fallback = _models(settings)
-    uvicorn.run(create_app(settings, llm, fallback=fallback), host=host, port=port)
+    # On shutdown, finish the questions already being answered.
+    uvicorn.run(
+        create_app(settings, llm, fallback=fallback),
+        host=host,
+        port=port,
+        timeout_graceful_shutdown=30,
+        access_log=False,
+    )
 
 
 @app.command()
-def worker(poll_seconds: float = 5.0) -> None:
+def worker(poll_seconds: float = 5.0, metrics_port: int = 0) -> None:
     """Run scheduled workflows until stopped."""
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
+    if metrics_port:
+        start_http_server(metrics_port)
     stop = threading.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         signal.signal(name, lambda *_: stop.set())
@@ -303,10 +315,12 @@ def worker(poll_seconds: float = 5.0) -> None:
     while not stop.is_set():
         try:
             store.enqueue_due(datetime.now(UTC))
+            store.measure_queue(datetime.now(UTC))
+            WORKER_SEEN.set_to_current_time()
             # The job in progress is finished before stopping.
             while not stop.is_set() and store.run_next(datetime.now(UTC)):
                 pass
-        except psycopg.OperationalError:
+        except DatabaseUnavailableError:
             structlog.get_logger("askkdb").warning("control_database_unreachable")
         stop.wait(poll_seconds)
 
@@ -315,7 +329,7 @@ def worker(poll_seconds: float = 5.0) -> None:
 def user_add(name: str, role: Role = Role.ANALYST) -> None:
     """Create a user and show their API key once."""
     settings = get_settings()
-    prepare_control_database(settings)
+    migrate(settings)
     try:
         key = UserStore(settings).add(name, role)
     except UserExistsError as exc:
@@ -331,6 +345,13 @@ def user_disable(name: str) -> None:
     found = UserStore(get_settings()).disable(name)
     console.print("Disabled." if found else "There is no such user.")
     raise typer.Exit(0 if found else 1)
+
+
+@db_app.command("migrate")
+def db_migrate() -> None:
+    """Bring the control database up to date."""
+    applied = migrate(get_settings())
+    console.print(f"Applied: {', '.join(applied)}" if applied else "Already up to date.")
 
 
 @db_app.command("reset")

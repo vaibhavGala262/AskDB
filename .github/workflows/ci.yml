@@ -25,3 +25,17 @@ jobs:
         run: |
           uv run askkdb db reset
           uv run askkdb eval --gate
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t askkdb:ci .
+      # Fails on critical vulnerabilities that already have a fix.
+      - uses: anchore/scan-action@v6
+        with:
+          image: askkdb:ci
+          severity-cutoff: critical
+          only-fixed: true

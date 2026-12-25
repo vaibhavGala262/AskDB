@@ -6,10 +6,12 @@ from typing import NamedTuple
 import httpx
 
 from askkdb.config import Settings
+from askkdb.limits import Limits, SharedWindow
 from askkdb.llm.base import LLMAuthError, LLMClient, LLMRequest, LLMResponse
+from askkdb.llm.demo import DemoLLM
 from askkdb.llm.providers.gemini import GeminiClient
 from askkdb.llm.providers.groq import GroqClient
-from askkdb.llm.resilient import Limits, ResilientLLM, Route
+from askkdb.llm.resilient import ResilientLLM, Route
 from askkdb.llm.usage import DailyLimitedLLM
 
 
@@ -20,6 +22,8 @@ class Models(NamedTuple):
 
 def build_client(settings: Settings, provider: str | None = None) -> LLMClient:
     provider = provider or settings.llm_provider
+    if provider == "demo":
+        return DemoLLM(settings.demo_latency_s)
     http = httpx.Client(timeout=httpx.Timeout(settings.llm_timeout_s, connect=5.0))
     if provider == "gemini":
         if not settings.gemini_api_key:
@@ -42,11 +46,14 @@ def other_provider(settings: Settings) -> str | None:
 
 
 def _route(settings: Settings, provider: str) -> Route:
-    if provider == "gemini":
-        limits = Limits(settings.gemini_rpm)
-    else:
-        limits = Limits(settings.groq_rpm, settings.groq_tpm)
-    return Route(build_client(settings, provider), limits)
+    limits = (
+        Limits(settings.gemini_rpm)
+        if provider == "gemini"
+        else Limits(settings.groq_rpm, settings.groq_tpm)
+    )
+    return Route(
+        build_client(settings, provider), SharedWindow(settings, f"llm:{provider}", limits)
+    )
 
 
 def build_models(settings: Settings, *, use_fallback: bool = True) -> Models:
@@ -55,6 +62,9 @@ def build_models(settings: Settings, *, use_fallback: bool = True) -> Models:
     The two providers cover for each other in two ways. If one is down, the other takes
     the call. If one keeps giving unusable replies, the other is asked once.
     """
+    if settings.llm_provider == "demo":
+        # Its tokens are imaginary, so they must not use up the real daily limit.
+        return Models(build_client(settings), None)
     main = _route(settings, settings.llm_provider)
     other = other_provider(settings) if use_fallback else None
     if other is None:
@@ -70,6 +80,8 @@ def build_models(settings: Settings, *, use_fallback: bool = True) -> Models:
 def model_name(settings: Settings, provider: str | None = None) -> str:
     """The client's name, without needing its API key."""
     provider = provider or settings.llm_provider
+    if provider == "demo":
+        return DemoLLM().name
     model = settings.gemini_model if provider == "gemini" else settings.groq_model
     return f"{provider}/{model}"
 
