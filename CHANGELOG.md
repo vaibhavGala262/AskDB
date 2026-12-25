@@ -2,6 +2,18 @@
 
 Each version is a git tag.
 
+## v12 - Reporting wrong answers
+
+**Added**
+- Users can report an answer as wrong, in the API and with `askkdb report add`.
+- A reviewer confirms a report with the right query, or dismisses it. The query runs under the usual
+  rules, and its result has to differ from the reported answer.
+- `askkdb report export` writes confirmed reports as test questions, and
+  `askkdb eval --split reported` runs them. CI runs them too, once a baseline is saved.
+
+**Not added, on purpose**
+- Reports never change a prompt or a definition by themselves.
+
 ## v11.7 - Two bugs found by the first CI run
 
 **Fixed**

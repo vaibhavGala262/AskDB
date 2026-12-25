@@ -25,6 +25,10 @@ jobs:
         run: |
           uv run askkdb db reset
           uv run askkdb eval --gate
+      # Mistakes that users reported and we fixed must not come back.
+      - name: Reported questions
+        if: hashFiles('evals/baselines/*-reported.json') != ''
+        run: uv run askkdb eval --split reported --gate
 
   image:
     needs: test

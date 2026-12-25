@@ -24,6 +24,7 @@ from askkdb.limits import Limits, SharedWindow
 from askkdb.llm.base import LLMClient, LLMError, LLMRateLimitError
 from askkdb.llm.usage import DailyLimitError
 from askkdb.metrics import LIMITED
+from askkdb.reports import Report, ReportError, ReportStore
 from askkdb.safety.question import MAX_QUESTION_LENGTH, InvalidQuestionError
 from askkdb.workflows import Schedule, Workflow, WorkflowError, WorkflowStore
 
@@ -46,6 +47,17 @@ class NewWorkflow(BaseModel):
     schedule: Schedule
 
 
+class NewReport(BaseModel):
+    reason: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
+
+
+class Review(BaseModel):
+    """Confirm with the right query, or leave it out to dismiss the report."""
+
+    correct_sql: str | None = Field(default=None, min_length=1, max_length=10_000)
+    note: str = Field(default="", max_length=MAX_QUESTION_LENGTH)
+
+
 class WaitingChange(BaseModel):
     run_id: str
     requested_by: str
@@ -57,6 +69,7 @@ class WaitingChange(BaseModel):
 _STATUS_CODES: list[tuple[type[Exception], int]] = [
     (InvalidQuestionError, 422),
     (WorkflowError, 422),
+    (ReportError, 422),
     (UnknownRunError, 404),
     (RunBusyError, 409),
     (DailyLimitError, 429),
@@ -85,6 +98,7 @@ def create_app(
 
     app = FastAPI(title="AskkDb", lifespan=lifespan)
     users, workflows = UserStore(settings), WorkflowStore(settings)
+    reports = ReportStore(settings)
     bearer = HTTPBearer(auto_error=False)
 
     def current_user(
@@ -130,7 +144,7 @@ def create_app(
         code = next((c for kind, c in _STATUS_CODES if isinstance(exc, kind)), 500)
         return JSONResponse({"detail": str(exc)}, code)
 
-    for kind in (*USER_FACING, WorkflowError):
+    for kind in (*USER_FACING, WorkflowError, ReportError):
         app.add_exception_handler(kind, expected)
 
     # Plain `def` endpoints: FastAPI runs them in threads, which suits blocking work.
@@ -175,6 +189,30 @@ def create_app(
         if body.approve and agent.owner(run_id) == user.name:
             raise HTTPException(403, "Somebody else has to approve your change.")
         return agent.decide(run_id, approved=body.approve, actor=user.name)
+
+    @app.post("/v1/runs/{run_id}/report", status_code=201)
+    def report_answer(run_id: str, body: NewReport, user: Caller, agent: TheAgent) -> Report:
+        """Say that an answer is wrong."""
+        own_run(run_id, agent, user)
+        return reports.add(agent.show(run_id), by=user.name, reason=body.reason)
+
+    @app.get("/v1/reports")
+    def list_reports(user: Approver) -> list[Report]:
+        return reports.waiting()
+
+    @app.post("/v1/reports/{report_id}")
+    def review_report(report_id: int, body: Review, user: Approver) -> Report:
+        try:
+            report = reports.get(report_id)
+        except LookupError as exc:
+            raise HTTPException(404, str(exc)) from exc
+        if body.correct_sql is None:
+            return reports.dismiss(report_id, by=user.name, note=body.note, now=now())
+        if report.reported_by == user.name:
+            raise HTTPException(403, "Somebody else has to confirm your report.")
+        return reports.confirm(
+            report_id, by=user.name, correct_sql=body.correct_sql, note=body.note, now=now()
+        )
 
     @app.post("/v1/workflows", status_code=201)
     def save_workflow(body: NewWorkflow, user: Caller, agent: TheAgent) -> Workflow:

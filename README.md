@@ -25,6 +25,8 @@ What should decide which customers come first?
 - **Notices words that are not in the data.** "UK" is stored as "United Kingdom". Plain SQL would
   answer 0. AskkDb corrects it, or says that nothing matched.
 - **Corrects its own mistakes,** but is never allowed to argue with a safety rule.
+- **Turns wrong answers into tests.** A user reports one, a reviewer confirms it with the right query,
+  and it becomes a test question. The agent never changes its own rules.
 - **Runs as a service,** with an API, users, scheduled questions, traces, metrics and alerts.
 
 [JOURNEY.md](JOURNEY.md) tells how it was built, one problem at a time.
@@ -84,7 +86,7 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 
 | Measured | Result |
 |---|---|
-| Tests | 507, of which 229 use a real PostgreSQL |
+| Tests | 526, of which 248 use a real PostgreSQL |
 | Evaluation questions | 157: 80 development, 42 held out, 35 hard |
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |

@@ -37,6 +37,7 @@ from askkdb.llm.factory import LazyClient, build_models, model_name, other_provi
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
 from askkdb.llm.usage import read_usage
 from askkdb.metrics import WORKER_SEEN
+from askkdb.reports import ReportError, ReportStore, as_yaml
 from askkdb.tracing import TraceStore
 from askkdb.workflows import WorkflowStore
 
@@ -45,6 +46,8 @@ db_app = typer.Typer(no_args_is_help=True, help="Manage the demo database.")
 app.add_typer(db_app, name="db")
 user_app = typer.Typer(no_args_is_help=True, help="Manage who can use the API.")
 app.add_typer(user_app, name="user")
+report_app = typer.Typer(no_args_is_help=True, help="Report wrong answers and review them.")
+app.add_typer(report_app, name="report")
 console = Console()
 
 _COLOURS = {Status.ANSWERED: "green", Status.APPLIED: "green"}
@@ -70,7 +73,7 @@ def _set_up() -> None:
 def _friendly_errors() -> Iterator[None]:
     try:
         yield
-    except (*USER_FACING, MissingRecordingError) as exc:
+    except (*USER_FACING, MissingRecordingError, ReportError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
@@ -225,7 +228,7 @@ def usage() -> None:
 
 @app.command("eval")
 def run_eval(
-    split: Annotated[str, typer.Option(help="dev, held_out or hard")] = "dev",
+    split: Annotated[str, typer.Option(help="dev, held_out, hard or reported")] = "dev",
     live: Annotated[bool, typer.Option(help="Call the real model for missing recordings.")] = False,
     delay: Annotated[float, typer.Option(help="Seconds between questions, for rate limits.")] = 0,
     gate: Annotated[bool, typer.Option(help="Fail if worse than the saved baseline.")] = False,
@@ -236,6 +239,8 @@ def run_eval(
     With --live, answers are recorded as they arrive. If a daily limit stops the run, the
     same command continues tomorrow from where it stopped.
     """
+    if not (EVAL_DIR / f"{split}.yaml").exists():
+        raise typer.BadParameter(f"There is no file evals/{split}.yaml.")
     settings = get_settings()
     migrate(settings)
     with _friendly_errors():
@@ -248,7 +253,7 @@ def run_eval(
         agent = Agent(settings, llm, InMemorySaver())
         outcomes = evaluate(load_items(split), agent, settings, delay_s=delay)
     report = Report(model=llm.name, split=split, outcomes=outcomes)
-    if split == "dev":
+    if split in ("dev", "reported"):
         # Failures on held-out questions stay hidden, so nobody tunes against them.
         table = Table("id", "result", "detail")
         for o in outcomes:
@@ -323,6 +328,94 @@ def worker(poll_seconds: float = 5.0, metrics_port: int = 0) -> None:
         except DatabaseUnavailableError:
             structlog.get_logger("askkdb").warning("control_database_unreachable")
         stop.wait(poll_seconds)
+
+
+@contextmanager
+def _reports() -> Iterator[ReportStore]:
+    settings = get_settings()
+    migrate(settings)
+    with _friendly_errors():
+        try:
+            yield ReportStore(settings)
+        except LookupError as exc:
+            raise ReportError(str(exc)) from exc
+
+
+@report_app.command("add")
+def report_add(run_id: str, reason: str) -> None:
+    """Say that an answer is wrong, and why."""
+    with _agent() as agent:
+        run = agent.show(run_id)
+        report = ReportStore(get_settings()).add(run, by=getpass.getuser(), reason=reason)
+    console.print(f"Thank you. This is report {report.report_id}.")
+
+
+@report_app.command("list")
+def report_list() -> None:
+    """List reports waiting for a review."""
+    table = Table("report", "from", "question", "what is wrong")
+    with _reports() as reports:
+        for r in reports.waiting():
+            question = "\n".join([r.question, *(f"> {reply}" for reply in r.replies)])
+            table.add_row(str(r.report_id), *map(escape, (r.reported_by, question, r.reason)))
+    console.print(table)
+
+
+@report_app.command("show")
+def report_show(report_id: int) -> None:
+    """Show one report with the SQL that gave the wrong answer."""
+    with _reports() as reports:
+        r = reports.get(report_id)
+    for label, text in (("Question", r.question), ("Wrong because", r.reason), ("Note", r.note)):
+        if text:
+            console.print(f"{label}: {text}", markup=False)
+    for reply in r.replies:
+        console.print(f"Answered: {reply}", markup=False)
+    console.print(Syntax(r.sql or "-- there was no query", "sql", word_wrap=True))
+    if r.params:
+        console.print(", ".join(f"{p.name} = {p.value!r}" for p in r.params), markup=False)
+    console.print(f"Status: {r.decision or 'waiting for a review'}")
+    if r.correct_sql:
+        console.print(Syntax(r.correct_sql, "sql", word_wrap=True))
+
+
+@report_app.command("confirm")
+def report_confirm(
+    report_id: int,
+    correct_sql: Annotated[str, typer.Argument(help="A query that gives the right answer.")],
+    note: Annotated[str, typer.Option(help="What was wrong, for whoever fixes it.")] = "",
+) -> None:
+    """Agree that the answer was wrong, and show the right one."""
+    with _reports() as reports:
+        reports.confirm(
+            report_id,
+            by=getpass.getuser(),
+            correct_sql=correct_sql,
+            note=note,
+            now=datetime.now(UTC),
+        )
+    console.print("Confirmed. `askkdb report export` turns it into a test question.")
+
+
+@report_app.command("dismiss")
+def report_dismiss(report_id: int, note: Annotated[str, typer.Option()] = "") -> None:
+    """Close a report without a test question."""
+    with _reports() as reports:
+        reports.dismiss(report_id, by=getpass.getuser(), note=note, now=datetime.now(UTC))
+    console.print("Dismissed.")
+
+
+@report_app.command("export")
+def report_export() -> None:
+    """Write every confirmed report to evals/reported.yaml, as test questions."""
+    with _reports() as reports:
+        confirmed = reports.confirmed()
+    if not confirmed:
+        console.print("There are no confirmed reports yet.")
+        return
+    path = EVAL_DIR / "reported.yaml"
+    path.write_text(as_yaml(confirmed), "utf-8", newline="\n")
+    console.print(f"{len(confirmed)} questions written to {path}. Read them before you commit.")
 
 
 @user_app.command("add")

@@ -638,3 +638,36 @@ the second. Both new tests fail on the old code.
 
 **Lesson.** The comment next to the pool sizes said that they fit the limit. Nobody had done the sum.
 Now a test does it.
+
+## v12: The wrong number nobody reports
+
+**Problem.** Unsafe SQL is blocked and broken SQL is corrected. A query that is valid, safe and wrong
+looks like any other answer. The user may know that it is wrong, but had no way to say so, and the
+same mistake would be made again the next day.
+
+**Solution.**
+1. The user reports the answer and says what is wrong.
+2. A reviewer writes the query that gives the right answer, or dismisses the report.
+3. Confirmed reports are exported as test questions.
+4. Somebody fixes the definition or the prompt. That is an ordinary code change, and it has to pass
+   the new question and all the old ones.
+
+**Why the agent does not learn from reports directly.** One mistaken or malicious user could change
+what "revenue" means for everybody, and nobody would see it happen. The rule is the same as for
+changes to data: a person decides, and code enforces it.
+
+**Reviewers are wrong too.** So their query is checked. It runs with the read-only login under the same
+policy. It must return rows. Its result must differ from the reported answer: if both agree, either
+the answer was right or the reviewer made the same mistake. If only the order differs, the test
+checks the order.
+
+**A detail that matters.** If the reviewer uses a dataset, its SQL is written out in full in the test.
+Otherwise a later mistake in the dataset would change the question and its expected answer together,
+and the test would still pass.
+
+**Trade-offs.** It needs a reviewer who can write SQL. Fixing the prompt or a definition changes every
+request, so all recordings have to be made again, which costs about 200,000 tokens for the 80
+development questions. The demo data is fixed. With live data the tests would need a frozen copy.
+
+**What is not measured yet.** This is tested with a scripted model. How much it improves real answers has
+not been measured.

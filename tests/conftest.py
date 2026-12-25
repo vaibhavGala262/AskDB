@@ -6,8 +6,10 @@ from typing import Any
 
 import psycopg
 import pytest
+import structlog
 from langgraph.checkpoint.memory import InMemorySaver
 
+from askkdb import cli
 from askkdb.agent.service import Agent
 from askkdb.agent.state import Outcome
 from askkdb.config import DbRole, Settings
@@ -39,6 +41,14 @@ def shop(seeded: Settings) -> Iterator[Settings]:
     """The database for tests that change it. Restored afterwards."""
     yield seeded
     reset_database(seeded.conninfo(DbRole.OWNER))
+
+
+@pytest.fixture
+def command_line(seeded: Settings, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    """For tests that run commands. They point the log at an output that closes afterwards."""
+    monkeypatch.setattr(cli, "get_settings", lambda: seeded)
+    yield seeded
+    structlog.reset_defaults()
 
 
 def proposal(sql: str | None, cannot_answer: str | None = None, **params: Any) -> str:

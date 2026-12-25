@@ -39,6 +39,12 @@ it. Now code compares every text filter with the stored values. If nothing match
 the real values once. If it still means the missing word, the answer goes out with a note. *Trade-off:*
 one small extra query per text filter, and columns with many values, such as names, are not checked.
 
+**7. The wrong number nobody reports (v12).** Safe, valid and wrong looks like any other answer. Users
+can now report it, but the agent never learns from a report directly, because one user could then
+change what "revenue" means for everybody. A reviewer writes the right query, and code checks that it
+really gives a different result. Out comes a test question, so once it is fixed it stays fixed.
+*Trade-off:* it needs a reviewer who knows SQL.
+
 ## Questions to expect
 
 **Why LangGraph, and why only from v4?** Until then it was a straight line, and functions were

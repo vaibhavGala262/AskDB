@@ -46,6 +46,15 @@ here. One copy handles about 12 questions a second, so add copies:
 3. Workflows that pause themselves are not stuck. The schema, the definitions or the rules
    changed, and the owner has to confirm them.
 
+## "This answer is wrong"
+
+1. `askkdb report list`, then `askkdb report show 7` for the question, the reason and the SQL.
+2. `askkdb report confirm 7 "SELECT ..." --note "what was wrong"`, or `askkdb report dismiss 7`.
+3. `askkdb report export` writes `evals/reported.yaml`. Read it before you commit it: the questions are
+   in the users' own words and may name people.
+4. Fix the definition in `semantic/shop.yaml` or the prompt.
+5. `askkdb eval --split reported --live --save`, then `askkdb eval --live --gate` for the old questions.
+
 ## "Did my change go through?"
 
 If the connection was lost during an approval, approve the same run again. It applies the
