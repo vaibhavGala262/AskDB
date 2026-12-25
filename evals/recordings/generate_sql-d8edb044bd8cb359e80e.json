@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT SUM(c.net_amount) AS net_revenue, SUM(c.gross_amount) AS gross_sales, COUNT(DISTINCT c.order_id) AS completed_orders FROM completed_order_values c JOIN customers cu ON c.customer_id = cu.customer_id WHERE cu.country = :country AND c.completed_at >= CAST(:start_date AS timestamptz) AND c.completed_at < CAST(:end_date AS timestamptz)\",\"params\":[{\"name\":\"country\",\"value\":\"Brazil\"},{\"name\":\"start_date\",\"value\":\"2026-04-01T00:00:00+00:00\"},{\"name\":\"end_date\",\"value\":\"2026-07-01T00:00:00+00:00\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2119,
+    "output_tokens": 206
+  },
+  "latency_ms": 1463.2027000188828
+}

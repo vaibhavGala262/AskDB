@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(DISTINCT c.customer_id) FROM customers c JOIN subscriptions s ON c.customer_id = s.customer_id JOIN completed_order_values cov ON c.customer_id = cov.customer_id WHERE c.country <> :us AND s.plan = :plan AND s.status = :sub_status GROUP BY c.customer_id HAVING SUM(cov.net_amount) > :min_net_revenue\",\n  \"params\": [\n    {\n      \"name\": \"us\",\n      \"value\": \"United States\"\n    },\n    {\n      \"name\": \"plan\",\n      \"value\": \"pro\"\n    },\n    {\n      \"name\": \"sub_status\",\n      \"value\": \"active\"\n    },\n    {\n      \"name\": \"min_net_revenue\",\n      \"value\": 1000\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2071,
+    "output_tokens": 234
+  },
+  "latency_ms": 1425.8548000070732
+}

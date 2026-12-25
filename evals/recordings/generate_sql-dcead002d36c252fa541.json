@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM customers WHERE created_at >= CAST(:start AS timestamptz) AND created_at < CAST(:end AS timestamptz)\",\n  \"params\": [\n    {\n      \"name\": \"start\",\n      \"value\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"end\",\n      \"value\": \"2026-06-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2062,
+    "output_tokens": 160
+  },
+  "latency_ms": 4947.086700005457
+}

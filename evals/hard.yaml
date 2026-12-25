@@ -1,7 +1,7 @@
 # Harder and messier than the other two sets: typos, stacked conditions, rankings inside groups,
 # comparisons between periods, and joins that count too much. "Today" is 2026-07-01.
-# Written after v11.3, before any model had seen them. Once the failures have been studied,
-# this set is for development and no longer a fair test.
+# Written after v11.3, before any model had seen them. The first run was in v11.5. Its failures
+# have been studied, so this set is now for development and no longer a fair test.
 - id: hard-messy-01
   category: messy
   question: "how mny custmers signd up in may 2026"
@@ -29,8 +29,9 @@
   question: "net revenue last mnth vs the mnth before, both numbers"
   gold_sql: >-
     SELECT sum(net) FILTER (WHERE completed_at < '2026-06-01'), sum(net) FILTER (WHERE completed_at >= '2026-06-01') FROM (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross, o.total_amount - COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-05-01' AND completed_at < '2026-07-01'
+  # Values only, so that any way of naming the months is accepted.
   also_sql: >-
-    SELECT date_trunc('month', completed_at), sum(net) FROM (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross, o.total_amount - COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-05-01' AND completed_at < '2026-07-01' GROUP BY 1
+    SELECT sum(net) FROM (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross, o.total_amount - COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-05-01' AND completed_at < '2026-07-01' GROUP BY date_trunc('month', completed_at)
 - id: hard-conditions-01
   category: conditions
   question: "How many active customers from India or Japan who signed up in 2025 have at least 3 completed orders but have never had a refund?"
@@ -110,8 +111,9 @@
   question: "Show the running total of gross sales at the end of each month from January to June 2026, starting from zero in January."
   gold_sql: >-
     SELECT extract(month FROM m)::int, sum(gross) OVER (ORDER BY m) FROM (SELECT date_trunc('month', completed_at) AS m, sum(net) AS net, sum(gross) AS gross FROM (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross, o.total_amount - COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-01-01' AND completed_at < '2026-07-01' GROUP BY 1) a
+  # Values only, so that any way of naming the months is accepted.
   also_sql: >-
-    SELECT m, sum(gross) OVER (ORDER BY m) FROM (SELECT date_trunc('month', completed_at) AS m, sum(net) AS net, sum(gross) AS gross FROM (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross, o.total_amount - COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-01-01' AND completed_at < '2026-07-01' GROUP BY 1) a
+    SELECT sum(gross) OVER (ORDER BY m) FROM (SELECT date_trunc('month', completed_at) AS m, sum(net) AS net, sum(gross) AS gross FROM (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross, o.total_amount - COALESCE((SELECT sum(r.amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-01-01' AND completed_at < '2026-07-01' GROUP BY 1) a
 - id: hard-counting-01
   category: counting
   question: "What is the net revenue of all completed orders that contain at least one Electronics product?"

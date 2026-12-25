@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT AVG(total_refunded) FROM (SELECT order_id, SUM(amount) AS total_refunded FROM refunds GROUP BY order_id) AS order_refunds\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2063,
+    "output_tokens": 77
+  },
+  "latency_ms": 985.3996000019833
+}

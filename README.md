@@ -89,7 +89,7 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 | Asked when it should have | 5 of 6, and never needlessly |
 | Tokens per right answer | about 2,260 |
 | Accuracy on held-out questions | 42 of 42, 0 unsafe, one run |
-| Accuracy on hard questions | not measured yet |
+| Accuracy on hard questions | 26 of 35 on the first run, 0 unsafe |
 
 The prompt was improved using the development questions and never using the held-out ones. Both
 sets were written for this project and this one schema, so they say little about other databases. The held-out questions are

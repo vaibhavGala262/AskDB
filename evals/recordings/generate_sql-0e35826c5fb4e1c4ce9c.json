@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"WITH product_units AS (SELECT p.category, p.name AS product, SUM(oi.quantity) AS units, ROW_NUMBER() OVER (PARTITION BY p.category ORDER BY SUM(oi.quantity) DESC) AS rn FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' GROUP BY p.category, p.name) SELECT category, product, units FROM product_units WHERE rn <= 2 ORDER BY category, units DESC, product\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2070,
+    "output_tokens": 154
+  },
+  "latency_ms": 4944.616199994925
+}

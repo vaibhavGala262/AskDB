@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"WITH q1 AS (SELECT COALESCE(SUM(net_amount), 0) AS val FROM completed_order_values WHERE completed_at >= CAST(:q1_start AS timestamptz) AND completed_at < CAST(:q1_end AS timestamptz)), q2 AS (SELECT COALESCE(SUM(net_amount), 0) AS val FROM completed_order_values WHERE completed_at >= CAST(:q2_start AS timestamptz) AND completed_at < CAST(:q2_end AS timestamptz)) SELECT CASE WHEN q1.val = 0 THEN NULL ELSE ((q2.val - q1.val) * 100.0) / q1.val END AS percentage_change FROM q1, q2\",\"params\":[{\"name\":\"q1_start\",\"value\":\"2026-01-01T00:00:00Z\"},{\"name\":\"q1_end\",\"value\":\"2026-04-01T00:00:00Z\"},{\"name\":\"q2_start\",\"value\":\"2026-04-01T00:00:00Z\"},{\"name\":\"q2_end\",\"value\":\"2026-07-01T00:00:00Z\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2075,
+    "output_tokens": 316
+  },
+  "latency_ms": 4745.154400006868
+}

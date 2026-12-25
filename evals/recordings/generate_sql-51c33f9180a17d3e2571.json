@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(DISTINCT o.order_id) FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND p.category = :cat1 INTERSECT SELECT COUNT(DISTINCT o.order_id) FROM orders o JOIN order_items oi ON o.order_id = oi.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND p.category = :cat2\",\n  \"params\": [\n    {\n      \"name\": \"cat1\",\n      \"value\": \"Books\"\n    },\n    {\n      \"name\": \"cat2\",\n      \"value\": \"Sports\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2061,
+    "output_tokens": 216
+  },
+  "latency_ms": 5602.926000021398
+}

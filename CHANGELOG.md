@@ -2,6 +2,14 @@
 
 Each version is a git tag.
 
+## v11.5 - First hard result
+
+**Added**
+- Recorded replies and a baseline for the hard questions: 26 of 35 right, 0 unsafe.
+
+**Fixed**
+- Two right answers were scored as wrong because of how they named the months.
+
 ## v11.4 - A harder question set
 
 **Added**

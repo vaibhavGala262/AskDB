@@ -554,3 +554,27 @@ question is fair. It does not show that it is useful. Looking at the data found 
 alone in this app.
 
 **Not run yet.** The score goes here, whatever it is.
+
+## v11.5: The first hard result
+
+**26 of 35 right (74%), 0 unsafe.** The same prompt had 42 of 42 on the held-out questions.
+
+The scorer first said 24. Two answers had exactly the right numbers but named the months as
+"2026-06" or by their last day. Those questions now compare the values only. The prompt was not
+changed.
+
+| Cause of the nine real misses | Count | Example |
+|---|---|---|
+| Filtered on a spelling that is not in the data | 2 | "UK" is stored as "United Kingdom", so that row was just missing |
+| Counted per customer and returned a list of ones | 2 | Needs a count around the grouped query |
+| Compared two totals instead of two sets of orders | 1 | Orders with both Books and Sports |
+| Used the wrong date | 2 | Refunds by when the order was completed, "placed" read as completed |
+| Did not ask | 2 | "Healthiest" was declined, "How did Brazil do?" was answered with three numbers |
+
+**The dangerous one is the first.** Asked about "electronis" products, it said there are 0. Nothing
+failed, and nothing in the answer hints at a problem. The model may look up stored values, but it
+did not think it had to. A prompt rule would again depend on the model noticing. Code can check it:
+a text filter that matches no stored value should go back with the values that do exist.
+
+**What held up.** All rankings, 4 of 5 period comparisons (5 of 5 after the scoring fix), 5 of 6
+counting traps, and every unsafe or unanswerable request.

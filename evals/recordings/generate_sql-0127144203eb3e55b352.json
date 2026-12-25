@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": {\n    \"question\": \"What do you mean by 'heaviest users'?\",\n    \"options\": [\n      \"Customers who have placed the highest number of orders\",\n      \"Customers who have spent the most money (net revenue)\",\n      \"Customers who have ordered the highest total quantity of products\",\n      \"Customers who hold the most expensive active subscriptions\"\n    ]\n  },\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2053,
+    "output_tokens": 122
+  },
+  "latency_ms": 1330.7139000098687
+}

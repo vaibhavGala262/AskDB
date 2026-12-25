@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"WITH q4_2025 AS (SELECT p.category, SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.completed_at >= CAST(:q4_start AS timestamptz) AND o.completed_at < CAST(:q4_end AS timestamptz) GROUP BY p.category), q1_2026 AS (SELECT p.category, SUM(oi.quantity) AS units FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN products p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND o.completed_at >= CAST(:q1_start AS timestamptz) AND o.completed_at < CAST(:q1_end AS timestamptz) GROUP BY p.category) SELECT q1.category FROM q1_2026 q1 JOIN q4_2025 q4 ON q1.category = q4.category WHERE q4.units > 0 ORDER BY (q1.units - q4.units)::numeric / q4.units DESC LIMIT 1\",\n  \"params\": [\n    {\n      \"name\": \"q4_start\",\n      \"value\": \"2025-10-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"q4_end\",\n      \"value\": \"2026-01-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"q1_start\",\n      \"value\": \"2026-01-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"q1_end\",\n      \"value\": \"2026-04-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2083,
+    "output_tokens": 509
+  },
+  "latency_ms": 4473.556699987967
+}

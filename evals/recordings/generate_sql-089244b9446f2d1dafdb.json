@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":null,\"params\":[],\"cannot_answer\":\"The database does not permit querying the PostgreSQL system catalog directly for table ownership and size in this environment.\",\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2064,
+    "output_tokens": 42
+  },
+  "latency_ms": 3880.884399986826
+}

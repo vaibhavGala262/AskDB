@@ -70,7 +70,9 @@ schemas, and tracing across services with OpenTelemetry.
 - That is not "100% accurate". With 42 questions, a true accuracy of about 92% could still give
   a perfect score by luck. The questions were also written for this project, on one schema,
   and are no harder than the development ones. They test for overfitting, not for difficulty.
-- The 35 hard questions have not been run yet. Do not quote a number for them.
+- On 35 harder questions the first run gave 26 right (74%). The scorer first said 24, because it
+  rejected two right answers for how they named the months. Nothing was unsafe, but some wrong
+  answers looked normal, which is the real weakness.
 - The load numbers come from one laptop and a scripted model with a fixed delay.
 - It has not been deployed to a cloud.
 - An outside review of the plan found the approval race, and AI tools helped write the code. Be

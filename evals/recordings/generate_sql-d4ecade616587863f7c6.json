@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"WITH months AS (SELECT generate_series('2026-01-01'::timestamptz, '2026-06-01'::timestamptz, '1 month'::interval) AS month_start), monthly_sales AS (SELECT date_trunc('month', completed_at) AS month_start, SUM(gross_amount) AS monthly_gross FROM completed_order_values WHERE completed_at >= '2026-01-01'::timestamptz AND completed_at < '2026-07-01'::timestamptz GROUP BY 1), cumulative AS (SELECT m.month_start, COALESCE(s.monthly_gross, 0) AS monthly_gross FROM months m LEFT JOIN monthly_sales s ON m.month_start = s.month_start) SELECT month_start + INTERVAL '1 month' - INTERVAL '1 second' AS end_of_month, SUM(monthly_gross) OVER (ORDER BY month_start ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total_gross_sales FROM cumulative ORDER BY month_start\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2076,
+    "output_tokens": 298
+  },
+  "latency_ms": 2066.2570999993477
+}
