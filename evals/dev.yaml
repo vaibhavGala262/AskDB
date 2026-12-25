@@ -1,0 +1,67 @@
+# Questions used while developing. Tune prompts against these.
+# gold_sql is written by hand. "Today" is 2026-07-01.
+- id: basic-01
+  category: basic
+  question: How many customers do we have?
+  gold_sql: SELECT count(*) FROM shop.customers
+- id: basic-02
+  category: basic
+  question: How many customers have the status inactive?
+  gold_sql: SELECT count(*) FROM shop.customers WHERE status = 'inactive'
+- id: basic-03
+  category: basic
+  question: List the names of products that are no longer active.
+  gold_sql: SELECT name FROM shop.products WHERE NOT is_active
+- id: basic-04
+  category: basic
+  question: How many customers are in each country?
+  gold_sql: SELECT country, count(*) FROM shop.customers GROUP BY country
+- id: join-01
+  category: join
+  question: Which product has sold the most units in completed orders? Give its name and the units sold.
+  gold_sql: >
+    SELECT p.name, sum(i.quantity) FROM shop.order_items i
+    JOIN shop.orders o USING (order_id) JOIN shop.products p USING (product_id)
+    WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY 2 DESC LIMIT 1
+- id: join-02
+  category: join
+  question: How many customers have never placed an order?
+  gold_sql: >
+    SELECT count(*) FROM shop.customers c
+    WHERE NOT EXISTS (SELECT 1 FROM shop.orders o WHERE o.customer_id = c.customer_id)
+- id: join-03
+  category: join
+  question: How many units were sold per product category in completed orders?
+  gold_sql: >
+    SELECT p.category, sum(i.quantity) FROM shop.order_items i
+    JOIN shop.orders o USING (order_id) JOIN shop.products p USING (product_id)
+    WHERE o.status = 'completed' GROUP BY p.category
+- id: time-01
+  category: time
+  question: How many customers signed up last month?
+  gold_sql: >
+    SELECT count(*) FROM shop.customers
+    WHERE created_at >= '2026-06-01T00:00Z' AND created_at < '2026-07-01T00:00Z'
+- id: time-02
+  category: time
+  question: How many orders were completed in the first quarter of 2026?
+  gold_sql: >
+    SELECT count(*) FROM shop.orders
+    WHERE completed_at >= '2026-01-01T00:00Z' AND completed_at < '2026-04-01T00:00Z'
+- id: complex-01
+  category: complex
+  question: How many orders have been refunded more than once?
+  gold_sql: >
+    SELECT count(*) FROM (SELECT order_id FROM shop.refunds GROUP BY order_id HAVING count(*) > 1) r
+- id: business-01
+  category: business
+  question: What was our net revenue last month, meaning completed order value minus the refunds made against those orders?
+  gold_sql: >
+    WITH o AS (SELECT order_id, total_amount FROM shop.orders WHERE status = 'completed'
+      AND completed_at >= '2026-06-01T00:00Z' AND completed_at < '2026-07-01T00:00Z'),
+    r AS (SELECT order_id, sum(amount) AS refunded FROM shop.refunds GROUP BY order_id)
+    SELECT sum(o.total_amount - coalesce(r.refunded, 0)) FROM o LEFT JOIN r USING (order_id)
+- id: business-02
+  category: business
+  question: What is the total monthly price of all currently active subscriptions?
+  gold_sql: SELECT sum(monthly_price) FROM shop.subscriptions WHERE status = 'active'

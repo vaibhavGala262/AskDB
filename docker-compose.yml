@@ -1,0 +1,26 @@
+name: askkdb
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${ASKKDB_ADMIN_PASSWORD:?copy .env.example to .env first}
+      ASKKDB_OWNER_PASSWORD: ${ASKKDB_OWNER_PASSWORD:?}
+      ASKKDB_READER_PASSWORD: ${ASKKDB_READER_PASSWORD:?}
+      ASKKDB_WRITER_PASSWORD: ${ASKKDB_WRITER_PASSWORD:?}
+      ASKKDB_CONTROL_PASSWORD: ${ASKKDB_CONTROL_PASSWORD:?}
+    ports:
+      # Bound to loopback: this database must not be reachable from the network.
+      - "127.0.0.1:${ASKKDB_DB_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # The TCP check stays red while init scripts run (that phase is socket-only).
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d askkdb_target"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

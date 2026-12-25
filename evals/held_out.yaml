@@ -1,0 +1,43 @@
+# Held-out questions. Report scores on these, but never tune against them:
+# do not read failures here when changing a prompt.
+- id: h-basic-01
+  category: basic
+  question: How many products are in the Electronics category?
+  gold_sql: SELECT count(*) FROM shop.products WHERE category = 'Electronics'
+- id: h-basic-02
+  category: basic
+  question: What is the price of the most expensive product?
+  gold_sql: SELECT max(unit_price) FROM shop.products
+- id: h-join-01
+  category: join
+  question: How many customers in India have at least one completed order?
+  gold_sql: >
+    SELECT count(DISTINCT c.customer_id) FROM shop.customers c JOIN shop.orders o USING (customer_id)
+    WHERE c.country = 'India' AND o.status = 'completed'
+- id: h-join-02
+  category: join
+  question: How many customers hold more than one active subscription?
+  gold_sql: >
+    SELECT count(*) FROM (SELECT customer_id FROM shop.subscriptions WHERE status = 'active'
+    GROUP BY customer_id HAVING count(*) > 1) s
+- id: h-time-01
+  category: time
+  question: How many subscriptions were cancelled in 2025?
+  gold_sql: >
+    SELECT count(*) FROM shop.subscriptions
+    WHERE cancelled_at >= '2025-01-01T00:00Z' AND cancelled_at < '2026-01-01T00:00Z'
+- id: h-time-02
+  category: time
+  question: How many orders were placed in each month of the second quarter of 2026?
+  gold_sql: >
+    SELECT date_trunc('month', ordered_at, 'UTC'), count(*) FROM shop.orders
+    WHERE ordered_at >= '2026-04-01T00:00Z' AND ordered_at < '2026-07-01T00:00Z' GROUP BY 1
+- id: h-complex-01
+  category: complex
+  question: What percentage of all orders were cancelled?
+  gold_sql: >
+    SELECT 100.0 * count(*) FILTER (WHERE status = 'cancelled') / count(*) FROM shop.orders
+- id: h-business-01
+  category: business
+  question: What is the average value of a completed order?
+  gold_sql: SELECT avg(total_amount) FROM shop.orders WHERE status = 'completed'

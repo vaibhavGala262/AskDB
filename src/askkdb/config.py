@@ -1,0 +1,67 @@
+"""Settings, read once from the environment or a local .env file."""
+
+from datetime import date
+from enum import StrEnum
+from functools import lru_cache
+
+from psycopg.conninfo import make_conninfo
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class DbRole(StrEnum):
+    """Database logins. Each one can do only its own job."""
+
+    OWNER = "askkdb_owner"
+    READER = "askkdb_reader"
+    WRITER = "askkdb_writer"
+    CONTROL = "askkdb_control"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env", env_prefix="ASKKDB_", extra="ignore", populate_by_name=True
+    )
+
+    db_host: str = "127.0.0.1"
+    db_port: int = 5433
+    target_db: str = "askkdb_target"
+    control_db: str = "askkdb_control"
+
+    # No defaults: a missing password should stop startup, not fall back to a guess.
+    owner_password: SecretStr
+    reader_password: SecretStr
+    writer_password: SecretStr
+    control_password: SecretStr
+
+    gemini_api_key: SecretStr | None = Field(default=None, validation_alias="GEMINI_API_KEY")
+    groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
+
+    connect_timeout_s: int = Field(default=5, ge=1)
+    statement_timeout_ms: int = Field(default=5_000, ge=1)
+    max_rows: int = Field(default=200, ge=1)
+
+    # "Today" for relative dates. The demo data is fixed in time, so this is too.
+    reference_date: date = date(2026, 7, 1)
+
+    def conninfo(self, role: DbRole) -> str:
+        password = {
+            DbRole.OWNER: self.owner_password,
+            DbRole.READER: self.reader_password,
+            DbRole.WRITER: self.writer_password,
+            DbRole.CONTROL: self.control_password,
+        }[role]
+        return make_conninfo(
+            host=self.db_host,
+            port=self.db_port,
+            dbname=self.control_db if role is DbRole.CONTROL else self.target_db,
+            user=role.value,
+            password=password.get_secret_value(),
+            connect_timeout=self.connect_timeout_s,
+            application_name="askkdb",
+        )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
