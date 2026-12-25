@@ -1,5 +1,5 @@
 # Questions that only make sense after another one. "Today" is 2026-07-01.
-# Written with v13, before any model had seen them.
+# Written with v13, before any model had seen them. The first run, in v13.1, got all 14 right.
 - id: follow-month-before
   category: follow-up
   earlier:

@@ -2,6 +2,11 @@
 
 Each version is a git tag.
 
+## v13.1 - First live result for follow-ups
+
+**Added**
+- The first run on a real model: 14 of 14 right, 0 unsafe, one run. CI now replays it.
+
 ## v13 - Follow-up questions
 
 **Added**

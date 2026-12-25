@@ -91,8 +91,10 @@ schemas, and tracing across services with OpenTelemetry.
 - On 35 harder questions the first run gave 26 right (74%). The scorer first said 24, because it
   rejected two right answers for how they named the months. Fixes brought it to 31,
   but by then I had studied the failures, so 26 is the fair number.
-- Follow-up questions and the feedback loop are tested with scripted models only. Their effect on
-  real answers has not been measured.
+- Follow-up questions gave 14 of 14 on the first run, but that is one run of a small set I wrote. A
+  true accuracy of about 80% could still give that by luck.
+- The feedback loop is tested with scripted models only. Whether it improves real answers has not been
+  measured.
 - The load numbers come from one laptop and a scripted model with a fixed delay.
 - It has not been deployed to a cloud.
 - An outside review of the plan found the approval race, and AI tools helped write the code. Be

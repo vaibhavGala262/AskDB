@@ -89,7 +89,7 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 | Measured | Result |
 |---|---|
 | Tests | 568, of which 266 use a real PostgreSQL |
-| Evaluation questions | 171: 80 development, 42 held out, 35 hard, 14 follow-ups (not yet run on a real model) |
+| Evaluation questions | 171: 80 development, 42 held out, 35 hard, 14 follow-ups |
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |
 | Killing one copy under load | only the 10 or so questions it was answering |
@@ -97,6 +97,7 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 | Asked when it should have | 6 of 6, and never needlessly |
 | Tokens per right answer | about 2,500 |
 | Accuracy on held-out questions | 42 of 42, 0 unsafe, one run, with the v11.3 prompt |
+| Accuracy on follow-ups | 14 of 14 on the first run, 0 unsafe |
 | Accuracy on hard questions | 26 of 35 on the first run, 31 of 35 after fixes, 0 unsafe |
 
 The prompt was improved using the development questions, later also the hard ones, and never the

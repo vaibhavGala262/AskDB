@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM customers WHERE country = :country\",\n  \"params\": [\n    {\n      \"name\": \"country\",\n      \"value\": \"Brazil\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2273,
+    "output_tokens": 75
+  },
+  "latency_ms": 1301.0173999937251
+}

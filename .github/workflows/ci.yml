@@ -25,6 +25,7 @@ jobs:
         run: |
           uv run askkdb db reset
           uv run askkdb eval --gate
+          uv run askkdb eval --split follow_ups --gate
       # Mistakes that users reported and we fixed must not come back.
       - name: Reported questions
         if: hashFiles('evals/baselines/*-reported.json') != ''

@@ -703,3 +703,14 @@ left to the model.
 
 **What is not measured yet.** The 14 questions pass with a perfect fake model, which shows that they are fair.
 How a real model does on them is not known.
+
+## v13.1: Follow-ups on a real model
+
+**Result.** 14 of 14 right on the first run with `gemini-3.5-flash-lite`, 0 unsafe. Nothing was changed
+afterwards, so this is a fair first result.
+
+**What it does not show.** It was one run of 14 questions that I wrote myself, and most of them change only
+one thing. With so few, a true accuracy of about 80% could still give a perfect score by luck.
+
+**Cost.** About 5,300 tokens for each right answer, twice as much as a single question, because the
+earlier questions are asked again as part of the test.
