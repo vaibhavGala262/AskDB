@@ -368,3 +368,50 @@ when a version is worse.
 These checks found two ties and one empty answer in the questions I had written.
 
 **Not measured yet.** There is no live baseline, so there are no accuracy numbers to quote.
+
+## v10: API, users and scheduled questions
+
+**Problem.** The CLI has one user. It cannot say who approved a change, two people cannot share
+it, and the same Monday question gets typed again every Monday.
+
+**Users come before the API.** Opening an endpoint first and adding identity later leaves a
+time when anyone can approve a delete.
+
+- API keys are random and only their hash is stored.
+- People see only their own runs. Somebody else's run gives the same 404 as one that does not
+  exist, so ids cannot be probed.
+- A change needs a second person. In the CLI you can still approve your own.
+
+**Scheduled questions.** Saving a question keeps its SQL, not the wording. Runs are then free,
+and the numbers cannot drift because a model changed its mind.
+
+The hard part is dates. A query saved in July for "last month" contains June's dates and would
+report June for ever. Because v2 kept values apart from SQL and v6 worked out dates in code, each
+date can be linked back to its phrase and calculated again on every run. If that link cannot be
+made, saving is refused.
+
+A workflow pauses when the schema, the permissions, the business definitions or the safety
+rules change, or when its owner loses access. Its owner has to confirm it again.
+
+**Why PostgreSQL as the queue and not Kafka.** I have used Kafka and like it, but this is a few
+jobs a minute with one consumer group and no replay. `FOR UPDATE SKIP LOCKED` gives safe claiming,
+and the primary key (workflow, scheduled time) guarantees one job per slot. A second system
+to run, secure and monitor would buy nothing. I would reconsider at thousands of jobs a
+second, or if other services needed the same events.
+
+**Details that matter**
+
+- *Leases.* A worker that dies holds its job for two minutes, then another takes it, three times
+  at most. The attempt number is checked on saving, so a slow worker cannot overwrite its
+  replacement.
+- *Only database outages are retried.* A wrong query fails the same way every time.
+- *No catching up.* After an outage only the latest slot runs.
+- *Workflow results are stored,* unlike normal results, because nobody is waiting for them. They
+  are deleted after seven days.
+
+**Left out on purpose.** A separate database login per user. Everyone currently reads the same
+data, so it would add work without protecting anything. It becomes necessary with row-level
+security.
+
+**How I know the tests work.** I removed four safeguards in turn: the second-person rule, the
+run lock, the pause on change and the lease. Each time a test failed.

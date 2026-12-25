@@ -2,6 +2,19 @@
 
 Each version is a git tag.
 
+## v10 - API, users and scheduled questions
+
+**Added**
+- HTTP API: `askkdb serve`. Interactive documentation is at `/docs`.
+- Users with API keys, as analyst or approver: `askkdb user add NAME --role approver`.
+- In the API, a change has to be approved by somebody other than the person who asked for it.
+- Workflows: an answered question can run every day, week or month with fresh dates.
+  `askkdb worker` runs them.
+- `/healthz` and `/readyz`.
+
+**Changed**
+- Answering the same run twice at once is refused instead of calling the model twice.
+
 ## v9 - Evaluation as a release gate
 
 **Added**

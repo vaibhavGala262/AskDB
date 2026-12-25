@@ -3,13 +3,16 @@
 import functools
 import getpass
 import logging
+import signal
 import sys
+import threading
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
+import psycopg
 import structlog
 import typer
 from langgraph.checkpoint.memory import InMemorySaver
@@ -21,19 +24,24 @@ from rich.table import Column, Table
 from askkdb.agent.service import Agent, open_agent, prepare_control_database
 from askkdb.agent.state import Outcome, PendingApproval, Status
 from askkdb.approvals import ApprovalStore
-from askkdb.config import DbRole, get_settings
+from askkdb.config import DbRole, Settings, get_settings
 from askkdb.db.executor import QueryResult
 from askkdb.db.seed import reset_database
 from askkdb.errors import USER_FACING
 from askkdb.evaluation import EVAL_DIR, Grade, Report, baseline_path, evaluate, load_items
+from askkdb.identity import Role, UserExistsError, UserStore
+from askkdb.llm.base import LLMClient
 from askkdb.llm.factory import LazyClient, build_models, model_name, other_provider
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
 from askkdb.llm.usage import read_usage
 from askkdb.tracing import TraceStore
+from askkdb.workflows import WorkflowStore
 
 app = typer.Typer(no_args_is_help=True, help="Ask a database questions in plain English.")
 db_app = typer.Typer(no_args_is_help=True, help="Manage the demo database.")
 app.add_typer(db_app, name="db")
+user_app = typer.Typer(no_args_is_help=True, help="Manage who can use the API.")
+app.add_typer(user_app, name="user")
 console = Console()
 
 _COLOURS = {Status.ANSWERED: "green", Status.APPLIED: "green"}
@@ -64,14 +72,19 @@ def _friendly_errors() -> Iterator[None]:
         raise typer.Exit(1) from exc
 
 
-@contextmanager
-def _agent() -> Iterator[Agent]:
-    settings = get_settings()
-    prepare_control_database(settings)
+def _models(settings: Settings) -> tuple[LLMClient, LLMClient | None]:
     # Approving a change never calls the model, so it must not need an API key.
     models = functools.cache(lambda: build_models(settings))
     llm = LazyClient(lambda: models().main, model_name(settings))
     fallback = models().fallback if other_provider(settings) else None
+    return llm, fallback
+
+
+@contextmanager
+def _agent() -> Iterator[Agent]:
+    settings = get_settings()
+    prepare_control_database(settings)
+    llm, fallback = _models(settings)
     with _friendly_errors(), open_agent(settings, llm, fallback=fallback) as agent:
         yield agent
 
@@ -262,6 +275,62 @@ def run_eval(
         console.print("[red]Not saved: a baseline has to cover every question.[/red]")
     if gate and problems:
         raise typer.Exit(1)
+
+
+@app.command()
+def serve(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the HTTP API."""
+    # Imported here so the other commands start faster.
+    import uvicorn
+
+    from askkdb.api import create_app
+
+    settings = get_settings()
+    prepare_control_database(settings)
+    llm, fallback = _models(settings)
+    uvicorn.run(create_app(settings, llm, fallback=fallback), host=host, port=port)
+
+
+@app.command()
+def worker(poll_seconds: float = 5.0) -> None:
+    """Run scheduled workflows until stopped."""
+    settings = get_settings()
+    prepare_control_database(settings)
+    stop = threading.Event()
+    for name in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(name, lambda *_: stop.set())
+    store = WorkflowStore(settings)
+    while not stop.is_set():
+        try:
+            store.enqueue_due(datetime.now(UTC))
+            # The job in progress is finished before stopping.
+            while not stop.is_set() and store.run_next(datetime.now(UTC)):
+                pass
+        except psycopg.OperationalError:
+            structlog.get_logger("askkdb").warning("control_database_unreachable")
+        stop.wait(poll_seconds)
+
+
+@user_app.command("add")
+def user_add(name: str, role: Role = Role.ANALYST) -> None:
+    """Create a user and show their API key once."""
+    settings = get_settings()
+    prepare_control_database(settings)
+    try:
+        key = UserStore(settings).add(name, role)
+    except UserExistsError as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(1) from exc
+    console.print(f"API key for {name}. It is not stored, so copy it now:", markup=False)
+    console.print(key, markup=False, soft_wrap=True, highlight=False)
+
+
+@user_app.command("disable")
+def user_disable(name: str) -> None:
+    """Block a user's key and pause their workflows at the next run."""
+    found = UserStore(get_settings()).disable(name)
+    console.print("Disabled." if found else "There is no such user.")
+    raise typer.Exit(0 if found else 1)
 
 
 @db_app.command("reset")

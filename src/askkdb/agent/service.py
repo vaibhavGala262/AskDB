@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib import resources
-from typing import Any
+from typing import Any, cast
 from uuid import uuid4
 
 import psycopg
@@ -12,6 +12,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
+from psycopg.rows import DictRow, dict_row
+from psycopg_pool import ConnectionPool
 
 from askkdb.agent.graph import Steps, build_graph
 from askkdb.agent.state import Outcome, Status
@@ -31,6 +33,10 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+class RunBusyError(RuntimeError):
+    """Another request is working on this run right now."""
+
+
 class Agent:
     def __init__(
         self,
@@ -41,6 +47,7 @@ class Agent:
         fallback: LLMClient | None = None,
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
+        self._control = settings.conninfo(DbRole.CONTROL)
         self.approvals = ApprovalStore(settings)
         self.traces = TraceStore(settings)
         steps = Steps(settings, llm, fallback, self.approvals, load_definitions(), now)
@@ -53,6 +60,38 @@ class Agent:
 
     def answer(self, run_id: str, reply: str) -> Outcome:
         """Answer the question a run is waiting on."""
+        with self._only_one(run_id):
+            return self._answer(run_id, reply)
+
+    @contextmanager
+    def _only_one(self, run_id: str) -> Iterator[None]:
+        """Stop a double click from paying for the same model call twice.
+
+        The lock is in the database, so it also works between two servers, and it goes
+        away by itself if the process dies.
+        """
+        with psycopg.connect(self._control, autocommit=True) as conn:
+            row = conn.execute("SELECT pg_try_advisory_lock(hashtext(%s))", [run_id]).fetchone()
+            if not (row and row[0]):
+                raise RunBusyError("This run is already being worked on.")
+            yield
+
+    def owner(self, run_id: str) -> str | None:
+        """Who started a run, or None if there is no such run."""
+        actor: str | None = self._graph.get_state(self._config(run_id)).values.get("actor")
+        return actor
+
+    def show(self, run_id: str) -> Outcome:
+        """Where a run stands, without its result rows."""
+        snapshot = self._graph.get_state(self._config(run_id))
+        if not snapshot.values:
+            raise UnknownRunError("There is no such run.")
+        waiting = {"__interrupt__": snapshot.interrupts} if snapshot.interrupts else {}
+        # Neither waiting nor finished: the process stopped part-way through.
+        stopped = {"status": Status.FAILED, "message": "This run stopped before it finished."}
+        return self._outcome(run_id, stopped | snapshot.values | waiting)
+
+    def _answer(self, run_id: str, reply: str) -> Outcome:
         snapshot = self._graph.get_state(self._config(run_id))
         if snapshot.next == ("wait_for_answer",):
             return self._advance(run_id, Command(resume=clean_question(reply)))
@@ -120,6 +159,10 @@ def open_agent(
     fallback: LLMClient | None = None,
     now: Callable[[], datetime] = _utc_now,
 ) -> Iterator[Agent]:
-    """An agent whose runs survive a restart."""
-    with PostgresSaver.from_conn_string(settings.conninfo(DbRole.CONTROL)) as saver:
+    """An agent whose runs survive a restart. Safe to use from several threads."""
+    options = {"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row}
+    with ConnectionPool(
+        settings.conninfo(DbRole.CONTROL), min_size=1, max_size=10, kwargs=options, open=True
+    ) as pool:
+        saver = PostgresSaver(cast(ConnectionPool[psycopg.Connection[DictRow]], pool))
         yield Agent(settings, llm, saver, fallback=fallback, now=now)

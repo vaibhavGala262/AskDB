@@ -71,18 +71,28 @@ def find_periods(text: str, today: date, zone: tzinfo) -> list[Period]:
     return list(found.values())
 
 
+def _moment(value: object, zone: tzinfo | None) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    # A date without a zone means midnight in the zone we work in.
+    return moment if moment.tzinfo else moment.replace(tzinfo=zone)
+
+
+def uses(value: object, moment: datetime) -> bool:
+    """True if a parameter value means exactly this moment."""
+    return _moment(value, moment.tzinfo) == moment
+
+
 def check_periods(periods: list[Period], sql: str, values: list[object]) -> list[str]:
     """Say which dates each phrase meant, and warn if the query used others."""
-    used = set()
-    for text in [v for v in values if isinstance(v, str)] + _DATE_LITERAL.findall(sql):
-        try:
-            moment = datetime.fromisoformat(text)
-        except ValueError:
-            continue
-        for period in periods:
-            # A date without a zone means midnight in the zone we work in.
-            zone = period.start.tzinfo
-            used.add(moment if moment.tzinfo else moment.replace(tzinfo=zone))
+    if not periods:
+        return []
+    zone = periods[0].start.tzinfo
+    used = {_moment(value, zone) for value in [*values, *_DATE_LITERAL.findall(sql)]}
     notes = []
     for period in periods:
         # A period still running needs no upper bound.
