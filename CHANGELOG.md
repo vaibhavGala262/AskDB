@@ -2,6 +2,12 @@
 
 Each version is a git tag.
 
+## v11.4 - A harder question set
+
+**Added**
+- `evals/hard.yaml`: 35 harder and messier questions. Run with `askkdb eval --split hard`. Not
+  yet run against a real model.
+
 ## v11.3 - Held-out result
 
 **Added**

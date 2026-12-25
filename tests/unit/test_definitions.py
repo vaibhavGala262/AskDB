@@ -52,7 +52,7 @@ def test_clear_questions_are_not_queried(question: str) -> None:
     assert load_definitions().unclear_in(question) is None
 
 
-@pytest.mark.parametrize("split", ["dev", "held_out"])
+@pytest.mark.parametrize("split", ["dev", "held_out", "hard"])
 def test_built_in_rules_never_ask_about_a_clear_evaluation_question(split: str) -> None:
     definitions = load_definitions()
     clear = [item.question for item in load_items(split) if item.answer is None]

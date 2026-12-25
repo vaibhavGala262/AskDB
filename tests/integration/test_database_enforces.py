@@ -63,7 +63,7 @@ def test_writer_can_change_rows_but_nothing_else(seeded: Settings, sql: str) -> 
         conn.rollback()
 
 
-@pytest.mark.parametrize("split", ["dev", "held_out"])
+@pytest.mark.parametrize("split", ["dev", "held_out", "hard"])
 def test_policy_accepts_real_questions_and_keeps_their_meaning(
     seeded: Settings, split: str
 ) -> None:

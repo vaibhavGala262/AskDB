@@ -225,7 +225,7 @@ def usage() -> None:
 
 @app.command("eval")
 def run_eval(
-    split: Annotated[str, typer.Option(help="dev or held_out")] = "dev",
+    split: Annotated[str, typer.Option(help="dev, held_out or hard")] = "dev",
     live: Annotated[bool, typer.Option(help="Call the real model for missing recordings.")] = False,
     delay: Annotated[float, typer.Option(help="Seconds between questions, for rate limits.")] = 0,
     gate: Annotated[bool, typer.Option(help="Fail if worse than the saved baseline.")] = False,

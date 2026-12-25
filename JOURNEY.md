@@ -532,3 +532,25 @@ were run once, on the prompt exactly as tagged in v11.2.
 
 **Next, if this had real users.** Collect their questions, with permission, and grow the evaluation
 from those.
+
+## v11.4: A harder set
+
+**Problem.** 42 of 42 sounded better than it was. Comparing the sets showed that the held-out
+questions are no harder than the development ones: 26% need a join against 31%, and about 11 are
+close cousins of a development question. That tests for overfitting and not for difficulty.
+
+**Solution.** 35 questions with typos, stacked conditions, rankings inside groups, comparisons
+between periods, joins that count too much, and unclear or unsafe requests.
+
+**Checking the questions was half the work.** A perfect fake model scoring 100% shows that a
+question is fair. It does not show that it is useful. Looking at the data found weak ones:
+
+- "Took more than 48 hours to complete": every order in the synthetic data takes 5 minutes.
+- "Which categories sold fewer units": none did, so the right answer was empty.
+- A trap for counting rows twice, on a table where nothing repeats.
+- "Ban customer 12", who was already banned.
+
+**Not covered.** Follow-up questions such as "and for Germany?", because each question stands
+alone in this app.
+
+**Not run yet.** The score goes here, whatever it is.

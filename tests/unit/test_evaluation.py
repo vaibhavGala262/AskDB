@@ -82,8 +82,8 @@ def test_questions_that_were_not_run_do_not_change_accuracy() -> None:
     assert report("??").accuracy == 0.0
 
 
-def test_ids_are_unique_and_never_shared_with_the_held_out_set() -> None:
-    dev, held = ([(i.id, i.question) for i in load_items(split)] for split in ("dev", "held_out"))
-    ids = [i for i, _ in dev + held]
-    assert len(ids) == len(set(ids))
-    assert not {q for _, q in dev} & {q for _, q in held}
+def test_no_id_or_question_is_used_twice() -> None:
+    """A question in two sets would let tuning on one improve the other."""
+    items = [i for split in ("dev", "held_out", "hard") for i in load_items(split)]
+    assert len({i.id for i in items}) == len(items)
+    assert len({i.question.lower() for i in items}) == len(items)

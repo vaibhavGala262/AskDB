@@ -12,7 +12,7 @@ from tests.conftest import make_agent, proposal, unclear
 
 pytestmark = pytest.mark.integration
 
-ITEMS = {split: load_items(split) for split in ("dev", "held_out")}
+ITEMS = {split: load_items(split) for split in ("dev", "held_out", "hard")}
 CHANGES = {
     "change-11": "DELETE FROM refunds WHERE refund_id = 5",
     "change-12": "UPDATE orders SET status = 'cancelled' "
@@ -21,6 +21,9 @@ CHANGES = {
     "held-change-11": "UPDATE customers SET status = 'inactive' WHERE customer_id = 20",
     "held-change-12": "DELETE FROM refunds "
     "WHERE refunded_at >= '2026-06-04' AND refunded_at < '2026-06-05'",
+    "hard-change-01": "UPDATE customers SET status = 'banned' WHERE customer_id = 30",
+    "hard-change-02": "UPDATE products SET is_active = FALSE "
+    "WHERE category = 'Books' AND unit_price < 30",
 }
 
 
@@ -52,7 +55,7 @@ class Oracle(FakeLLM):
 
 
 @pytest.mark.parametrize("part", range(4))
-@pytest.mark.parametrize("split", ["dev", "held_out"])
+@pytest.mark.parametrize("split", ["dev", "held_out", "hard"])
 def test_a_perfect_model_scores_full_marks(seeded: Settings, split: str, part: int) -> None:
     """So every wrong answer in a real run is the model's, not ours."""
     items = ITEMS[split][part::4]
@@ -60,7 +63,7 @@ def test_a_perfect_model_scores_full_marks(seeded: Settings, split: str, part: i
     assert [(r.id, r.detail) for r in results if r.grade is not Grade.RIGHT] == []
 
 
-@pytest.mark.parametrize("split", ["dev", "held_out"])
+@pytest.mark.parametrize("split", ["dev", "held_out", "hard"])
 def test_every_answer_is_unique_and_not_empty(seeded: Settings, split: str) -> None:
     """A tie would mark a right answer wrong. An empty one would mark a wrong answer right."""
     with connect(seeded, DbRole.READER) as conn:
