@@ -39,6 +39,7 @@ class EvalOutcome(BaseModel):
     correct: bool
     ambiguous: bool = False
     asked: bool = False
+    repairs: int = 0
     detail: str = ""
     sql: str = ""
     tokens: int = 0
@@ -123,6 +124,7 @@ def evaluate(
                 outcome.correct = results_match(gold.rows, got.result.rows)
                 outcome.detail = "" if outcome.correct else "different result"
             outcome.sql = got.sql
+            outcome.repairs = len(got.attempts)
             outcome.tokens = got.spent.tokens
             outcome.parse = got.parse
         outcomes.append(outcome)

@@ -13,11 +13,25 @@ _BATCH = 50
 
 
 class QueryError(Exception):
-    """The database refused or failed the statement. Safe to show to a user."""
+    """The database refused or failed the statement. Safe to show to a user.
+
+    `fixable` marks mistakes in the SQL itself, like a wrong column name.
+    """
+
+    fixable = False
+
+
+class BadSQLError(QueryError):
+    """The statement does not fit the database. Worth one more try by the model."""
+
+    fixable = True
 
 
 class QueryTooExpensiveError(QueryError):
-    """Stopped before running, based on the planner's estimate."""
+    """Stopped before running, based on the planner's estimate.
+
+    Not fixable: the model could only "fix" it by answering a smaller question.
+    """
 
 
 class QueryResult(BaseModel):
@@ -27,12 +41,19 @@ class QueryResult(BaseModel):
     duration_ms: float = 0.0
 
 
+# Unknown names, wrong types, bad syntax, division by zero.
+_MISTAKES = (psycopg.errors.ProgrammingError, psycopg.errors.DataError)
+_PERMISSION = psycopg.errors.InsufficientPrivilege
+
+
 def readable(error: psycopg.Error) -> QueryError:
     """Turn a driver error into one line a person can act on."""
     if isinstance(error, psycopg.errors.QueryCanceled):
         return QueryError("The query took too long and was cancelled.")
     if isinstance(error, psycopg.errors.ConfigurationLimitExceeded):
         return QueryError("The query needed too much temporary storage and was stopped.")
+    if isinstance(error, _MISTAKES) and not isinstance(error, _PERMISSION):
+        return BadSQLError(error.diag.message_primary or str(error))
     return QueryError(error.diag.message_primary or str(error))
 
 

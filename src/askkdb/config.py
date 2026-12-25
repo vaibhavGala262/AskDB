@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     max_run_tokens: int = Field(default=30_000, ge=1)
     max_run_seconds: float = Field(default=90.0, gt=0)
     max_clarifications: int = Field(default=2, ge=0)
+    max_repairs: int = Field(default=2, ge=0)
+    max_lookup_rounds: int = Field(default=3, ge=0)
+    # Larger schemas are listed by table name, and the model looks up what it needs.
+    max_schema_chars: int = Field(default=12_000, ge=0)
 
     connect_timeout_s: int = Field(default=5, ge=1)
     statement_timeout_ms: int = Field(default=5_000, ge=1)

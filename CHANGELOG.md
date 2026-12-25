@@ -2,6 +2,19 @@
 
 Each version is a git tag.
 
+## v7 - Lookups and self-correction
+
+**Added**
+- SQL that does not fit the database goes back to the model with the error, twice at most.
+  The corrected SQL passes every check again.
+- Lookups the model can request: `describe_table`, `find_join_path`, `sample_values`.
+- Schemas over 12,000 characters are listed by table name, and details are looked up.
+- The evaluation reports how often SQL was corrected and then right.
+
+**Changed**
+- Some failures that ended a run in v6 are now corrected first. Forbidden statements,
+  timeouts and queries that are too expensive still end it at once.
+
 ## v6 - Asking instead of guessing
 
 **Added**

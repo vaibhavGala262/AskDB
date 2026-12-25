@@ -11,7 +11,7 @@ import pytest
 
 from askkdb.agent.state import Status
 from askkdb.config import Settings
-from tests.conftest import ask, owner_sql, proposal
+from tests.conftest import ask, make_agent, owner_sql, proposal
 
 pytestmark = pytest.mark.integration
 
@@ -78,7 +78,10 @@ def test_contact_details_stay_private(seeded: Settings, sql: str) -> None:
     assert "private" in outcome.message
 
 
-@pytest.mark.xfail(strict=True, reason="fixed in v7: self-correction")
 def test_an_invented_column_is_corrected(seeded: Settings) -> None:
+    """Fixed in v7 by sending the error back to the model."""
     broken = proposal("SELECT count(customer_name) FROM customers")
-    assert rows(seeded, broken, COUNT_CUSTOMERS) == [(500,)]
+    outcome = make_agent(seeded, [broken, COUNT_CUSTOMERS]).ask("How many?", actor="t")
+    assert outcome.result is not None
+    assert outcome.result.rows == [(500,)]
+    assert "customer_name" in outcome.attempts[0].problem

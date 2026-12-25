@@ -30,13 +30,27 @@ class Status(StrEnum):
     STALE = "stale"  # the data changed after the preview
 
 
+class Attempt(BaseModel):
+    """SQL that did not work, and why."""
+
+    sql: str
+    problem: str
+
+
 class RunState(TypedDict, total=False):
     question: str
     actor: str
     unclear: dict[str, Any] | None  # what we are about to ask
     answered: list[dict[str, Any]]
-    sql: str
+    draft: str  # as the model wrote it
+    sql: str  # as it will run
     params: list[dict[str, Any]]
+    attempts: list[dict[str, Any]]
+    retry: bool
+    lookups: list[dict[str, Any]]
+    lookup_rounds: int
+    # May hold values from the database, so like `result` it is never saved.
+    findings: Annotated[list[dict[str, Any]], UntrackedValue]
     parse: str
     spent: dict[str, Any]
     kind: str
@@ -65,6 +79,7 @@ class Outcome(BaseModel):
     interpretation: list[str] = []
     result: QueryResult | None = None
     answered: list[Answered] = []
+    attempts: list[Attempt] = []
     clarification: Clarification | None = None
     approval: PendingApproval | None = None
     parse: str = ""

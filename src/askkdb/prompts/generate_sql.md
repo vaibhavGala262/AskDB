@@ -18,6 +18,17 @@ Use these definitions whenever a question uses one of the words.
 
 {definitions}
 
+# Lookups
+
+If you need a fact before you can write the SQL, set lookups and nothing else:
+
+- describe_table: the columns of a table or dataset that is listed above without them.
+- find_join_path: how two tables are connected.
+- sample_values: the values a text column holds. Use it when the user's word for something may
+  be spelled differently in the data.
+
+Do not look up what is already written here.
+
 # Rules
 
 - Write one statement that does what the user asks. Use SELECT unless they clearly ask to

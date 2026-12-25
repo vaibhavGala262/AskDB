@@ -80,6 +80,8 @@ def _show(outcome: Outcome) -> None:
         console.print(Syntax(outcome.sql, "sql", word_wrap=True))
     if outcome.params:
         console.print(", ".join(f"{p.name} = {p.value!r}" for p in outcome.params), markup=False)
+    if outcome.attempts:
+        console.print(f"[dim]Corrected after: {escape(outcome.attempts[-1].problem)}[/dim]")
     for note in outcome.interpretation:
         console.print(f"- {note}", markup=False)
     if outcome.result:
@@ -191,6 +193,8 @@ def run_eval(
         f"Asked needlessly: {sum(o.asked for o in clear)}/{len(clear)}. "
         f"Guessed when unclear: {sum(not o.asked for o in ambiguous)}/{len(ambiguous)}"
     )
+    repaired = [o for o in outcomes if o.repairs]
+    console.print(f"SQL corrected: {len(repaired)}, then right: {sum(o.correct for o in repaired)}")
     rungs = Counter(o.parse for o in outcomes if o.parse)
     console.print("Replies: " + ", ".join(f"{n} {rung}" for rung, n in rungs.most_common()))
 

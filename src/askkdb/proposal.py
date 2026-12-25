@@ -9,6 +9,7 @@ from sqlglot.errors import SqlglotError
 from sqlglot.tokenizer_core import Token, TokenType
 
 from askkdb.clarify import Clarification
+from askkdb.lookups import Lookup
 
 ParamValue = str | int | float | bool | None
 
@@ -49,6 +50,11 @@ class SQLProposal(BaseModel):
         "what to ask the user. Otherwise null.",
     )
 
+    lookups: list[Lookup] = Field(
+        default=[],
+        description="Up to 3 facts you need before you can write the SQL. Otherwise empty.",
+    )
+
     @field_validator("sql", "cannot_answer")
     @classmethod
     def _blank_is_none(cls, value: str | None) -> str | None:
@@ -57,8 +63,10 @@ class SQLProposal(BaseModel):
     @model_validator(mode="after")
     def _is_consistent(self) -> Self:
         given = [x for x in (self.sql, self.cannot_answer, self.unclear) if x is not None]
-        if len(given) != 1:
-            raise ValueError("give exactly one of sql, cannot_answer and unclear")
+        if len(given) + bool(self.lookups) != 1:
+            raise ValueError("give exactly one of sql, cannot_answer, unclear and lookups")
+        if len(self.lookups) > 3:
+            raise ValueError("ask for at most 3 lookups at a time")
         names = [p.name for p in self.params]
         if len(names) != len(set(names)):
             raise ValueError("a parameter is defined twice")

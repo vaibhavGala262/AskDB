@@ -57,16 +57,25 @@ def unclear(question: str, *options: str) -> str:
     return json.dumps({"sql": None, "params": [], "cannot_answer": None, "unclear": asked})
 
 
+def lookups(*wanted: dict[str, str]) -> str:
+    """A model reply that asks for facts first."""
+    full = [{"column": None, "other_table": None, **w} for w in wanted]
+    return json.dumps({"sql": None, "params": [], "cannot_answer": None, "lookups": full})
+
+
 def make_agent(
     settings: Settings,
-    script: list[ScriptStep],
+    script: list[ScriptStep] | FakeLLM,
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> Agent:
-    return Agent(settings, FakeLLM(script), InMemorySaver(), now=now)
+    llm = script if isinstance(script, FakeLLM) else FakeLLM(script)
+    return Agent(settings, llm, InMemorySaver(), now=now)
 
 
 def ask(settings: Settings, *script: ScriptStep) -> Outcome:
-    return make_agent(settings, list(script)).ask("a question", actor="tester")
+    """One question, without giving the model a chance to correct mistakes."""
+    strict = settings.model_copy(update={"max_repairs": 0})
+    return make_agent(strict, list(script)).ask("a question", actor="tester")
 
 
 def owner_sql(settings: Settings, statement: str, *values: Any) -> list[tuple[Any, ...]]:
