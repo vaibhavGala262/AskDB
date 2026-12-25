@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT SUM(s.monthly_price) FILTER (WHERE s.status = 'active') AS recurring_revenue FROM subscriptions s JOIN customers c ON s.customer_id = c.customer_id WHERE c.country = :country\",\"params\":[{\"name\":\"country\",\"value\":\"India\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2057,
+    "output_tokens": 78
+  },
+  "latency_ms": 1569.1823000088334
+}

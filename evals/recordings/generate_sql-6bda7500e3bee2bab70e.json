@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM customers WHERE status = :status\",\n  \"params\": [\n    {\n      \"name\": \"status\",\n      \"value\": \"inactive\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2055,
+    "output_tokens": 75
+  },
+  "latency_ms": 1236.6582000104245
+}

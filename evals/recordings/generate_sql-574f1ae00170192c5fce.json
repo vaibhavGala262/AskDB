@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM customers AS c WHERE c.country = :country AND NOT EXISTS (SELECT 1 FROM subscriptions AS s WHERE s.customer_id = c.customer_id)\",\n  \"params\": [\n    {\n      \"name\": \"country\",\n      \"value\": \"Japan\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2057,
+    "output_tokens": 102
+  },
+  "latency_ms": 1325.440200016601
+}

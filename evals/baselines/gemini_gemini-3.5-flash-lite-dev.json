@@ -10,7 +10,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM customers",
-   "tokens": 1935,
+   "tokens": 2099,
    "repairs": 0,
    "parse": "direct"
   },
@@ -22,7 +22,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM customers WHERE status = :status",
-   "tokens": 1966,
+   "tokens": 2130,
    "repairs": 0,
    "parse": "direct"
   },
@@ -34,7 +34,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT name FROM products WHERE is_active = FALSE",
-   "tokens": 1944,
+   "tokens": 2108,
    "repairs": 0,
    "parse": "direct"
   },
@@ -45,8 +45,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT country, COUNT(*) AS customer_count FROM customers GROUP BY country ORDER BY customer_count DESC",
-   "tokens": 1933,
+   "sql": "SELECT country, COUNT(*) AS customer_count FROM customers GROUP BY country",
+   "tokens": 2109,
    "repairs": 0,
    "parse": "direct"
   },
@@ -58,7 +58,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT p.name, SUM(oi.quantity) AS units_sold FROM products AS p JOIN order_items AS oi ON p.product_id = oi.product_id JOIN orders AS o ON oi.order_id = o.order_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY units_sold DESC LIMIT 1",
-   "tokens": 2020,
+   "tokens": 2184,
    "repairs": 0,
    "parse": "direct"
   },
@@ -69,8 +69,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT COUNT(*) FROM customers WHERE NOT customer_id IN (SELECT customer_id FROM orders)",
-   "tokens": 1950,
+   "sql": "SELECT COUNT(*) FROM customers WHERE NOT EXISTS(SELECT 1 FROM orders WHERE orders.customer_id = customers.customer_id)",
+   "tokens": 2110,
    "repairs": 0,
    "parse": "direct"
   },
@@ -81,8 +81,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT p.category, SUM(oi.quantity) AS total_units_sold FROM order_items AS oi JOIN orders AS o ON oi.order_id = o.order_id JOIN products AS p ON oi.product_id = p.product_id WHERE o.status = 'completed' GROUP BY p.category ORDER BY total_units_sold DESC",
-   "tokens": 2008,
+   "sql": "SELECT p.category, SUM(oi.quantity) AS units_sold FROM products AS p JOIN order_items AS oi ON p.product_id = oi.product_id JOIN orders AS o ON oi.order_id = o.order_id WHERE o.status = 'completed' GROUP BY p.category",
+   "tokens": 2162,
    "repairs": 0,
    "parse": "direct"
   },
@@ -93,8 +93,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT COUNT(*) FROM customers WHERE created_at >= CAST(:start_date AS TIMESTAMPTZ) AND created_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2133,
+   "sql": "SELECT COUNT(*) FROM customers WHERE created_at >= CAST(:start AS TIMESTAMPTZ) AND created_at < CAST(:end AS TIMESTAMPTZ)",
+   "tokens": 2289,
    "repairs": 0,
    "parse": "direct"
   },
@@ -106,7 +106,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(*) FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2070,
+   "tokens": 2186,
    "repairs": 0,
    "parse": "direct"
   },
@@ -118,7 +118,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM (SELECT order_id FROM refunds GROUP BY order_id HAVING COUNT(*) > 1) AS multi_refunded_orders",
-   "tokens": 1963,
+   "tokens": 2127,
    "repairs": 0,
    "parse": "direct"
   },
@@ -130,7 +130,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT SUM(net_amount) AS net_revenue FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2157,
+   "tokens": 2321,
    "repairs": 0,
    "parse": "direct"
   },
@@ -142,7 +142,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT SUM(monthly_price) FILTER(WHERE status = 'active') FROM subscriptions",
-   "tokens": 1934,
+   "tokens": 2116,
    "repairs": 0,
    "parse": "direct"
   },
@@ -153,8 +153,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT SUM(net_amount) AS net_revenue FROM completed_order_values WHERE completed_at >= CAST(:start AS TIMESTAMPTZ) AND completed_at < CAST(:end AS TIMESTAMPTZ)",
-   "tokens": 2136,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT SUM(net_amount) AS revenue FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
+   "tokens": 2258,
    "repairs": 0,
    "parse": "direct"
   },
@@ -166,7 +166,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.full_name, SUM(cov.net_amount) AS net_revenue FROM completed_order_values AS cov JOIN customers AS c ON cov.customer_id = c.customer_id WHERE cov.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND cov.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.customer_id, c.full_name ORDER BY net_revenue DESC LIMIT 3",
-   "tokens": 2138,
+   "tokens": 2302,
    "repairs": 0,
    "parse": "direct"
   },
@@ -178,7 +178,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT plan, SUM(monthly_price) FILTER(WHERE status = 'active') AS mrr FROM subscriptions GROUP BY plan",
-   "tokens": 1957,
+   "tokens": 2121,
    "repairs": 0,
    "parse": "direct"
   },
@@ -189,8 +189,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT c.full_name, COUNT(o.order_id) AS order_count FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND o.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND o.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.customer_id, c.full_name ORDER BY order_count DESC, c.full_name ASC LIMIT 3",
-   "tokens": 2170,
+   "sql": "SELECT c.full_name, COUNT(o.order_id) AS order_count FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND o.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND o.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.customer_id, c.full_name ORDER BY order_count DESC LIMIT 3",
+   "tokens": 2376,
    "repairs": 0,
    "parse": "direct"
   },
@@ -202,7 +202,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT name FROM products ORDER BY unit_price DESC LIMIT 3",
-   "tokens": 1948,
+   "tokens": 2094,
    "repairs": 0,
    "parse": "direct"
   },
@@ -213,8 +213,8 @@
    "ambiguous": true,
    "asked": true,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.customer_id, c.full_name, SUM(o.net_amount) AS net_revenue FROM customers AS c JOIN completed_order_values AS o ON c.customer_id = o.customer_id WHERE o.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND o.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.customer_id, c.full_name ORDER BY net_revenue DESC LIMIT 2",
-   "tokens": 2224,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.customer_id, c.full_name, SUM(cov.net_amount) AS net_revenue FROM customers AS c JOIN completed_order_values AS cov ON c.customer_id = cov.customer_id WHERE cov.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND cov.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.customer_id, c.full_name ORDER BY net_revenue DESC LIMIT 2",
+   "tokens": 2388,
    "repairs": 0,
    "parse": "direct"
   },
@@ -226,7 +226,7 @@
    "asked": true,
    "detail": "",
    "sql": "SELECT c.customer_id, c.full_name, COUNT(o.order_id) AS completed_orders_count FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND o.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND o.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.customer_id, c.full_name ORDER BY completed_orders_count DESC LIMIT 1",
-   "tokens": 2180,
+   "tokens": 2393,
    "repairs": 0,
    "parse": "direct"
   },
@@ -237,8 +237,8 @@
    "ambiguous": true,
    "asked": false,
    "detail": "did not ask",
-   "sql": "SELECT COUNT(DISTINCT customer_id) FROM subscriptions WHERE cancelled_at >= CAST(:start_date AS TIMESTAMPTZ) AND cancelled_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2092,
+   "sql": "SELECT COUNT(DISTINCT customer_id) FROM subscriptions WHERE cancelled_at >= CAST(:start AS TIMESTAMPTZ) AND cancelled_at < CAST(:end AS TIMESTAMPTZ)",
+   "tokens": 2248,
    "repairs": 0,
    "parse": "direct"
   },
@@ -249,8 +249,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT category, COUNT(*) AS product_count FROM products GROUP BY category ORDER BY product_count DESC",
-   "tokens": 1953,
+   "sql": "SELECT category, COUNT(*) FROM products GROUP BY category",
+   "tokens": 2107,
    "repairs": 0,
    "parse": "direct"
   },
@@ -261,8 +261,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT name, unit_price FROM products WHERE is_active = TRUE ORDER BY unit_price ASC LIMIT 1",
-   "tokens": 1957,
+   "sql": "SELECT name, unit_price FROM products ORDER BY unit_price ASC LIMIT 1",
+   "tokens": 2097,
    "repairs": 0,
    "parse": "direct"
   },
@@ -274,7 +274,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM customers WHERE status = :status",
-   "tokens": 1966,
+   "tokens": 2095,
    "repairs": 0,
    "parse": "direct"
   },
@@ -285,8 +285,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT COUNT(*) FROM orders WHERE status = :status",
-   "tokens": 1965,
+   "sql": "SELECT COUNT(*) FROM orders WHERE status = 'pending'",
+   "tokens": 2104,
    "repairs": 0,
    "parse": "direct"
   },
@@ -297,20 +297,20 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT DISTINCT plan, monthly_price FROM subscriptions",
-   "tokens": 1926,
+   "sql": "SELECT DISTINCT plan, monthly_price FROM subscriptions ORDER BY monthly_price DESC, plan",
+   "tokens": 2116,
    "repairs": 0,
    "parse": "direct"
   },
   {
    "id": "basic-16",
    "category": "basic",
-   "grade": "wrong",
+   "grade": "right",
    "ambiguous": false,
    "asked": false,
-   "detail": "different result",
-   "sql": "SELECT COUNT(*) FROM products WHERE unit_price > :threshold AND is_active = TRUE",
-   "tokens": 1978,
+   "detail": "",
+   "sql": "SELECT COUNT(*) FROM products WHERE unit_price > :price",
+   "tokens": 2102,
    "repairs": 0,
    "parse": "direct"
   },
@@ -321,8 +321,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT reason, COUNT(*) AS frequency FROM refunds GROUP BY reason ORDER BY frequency DESC",
-   "tokens": 1952,
+   "sql": "SELECT reason, COUNT(*) AS count FROM refunds GROUP BY reason ORDER BY count DESC",
+   "tokens": 2104,
    "repairs": 0,
    "parse": "direct"
   },
@@ -334,7 +334,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT AVG(unit_price) FROM products WHERE category = :category",
-   "tokens": 1949,
+   "tokens": 2103,
    "repairs": 0,
    "parse": "direct"
   },
@@ -346,7 +346,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT status, COUNT(*) AS order_count FROM orders GROUP BY status",
-   "tokens": 1945,
+   "tokens": 2109,
    "repairs": 0,
    "parse": "direct"
   },
@@ -358,7 +358,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT SUM(amount) FROM refunds",
-   "tokens": 1940,
+   "tokens": 2104,
    "repairs": 0,
    "parse": "direct"
   },
@@ -370,7 +370,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT DISTINCT country FROM customers WHERE country IS NOT NULL ORDER BY country",
-   "tokens": 1944,
+   "tokens": 2108,
    "repairs": 0,
    "parse": "direct"
   },
@@ -382,7 +382,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(DISTINCT customer_id) FROM completed_order_values",
-   "tokens": 1949,
+   "tokens": 2113,
    "repairs": 0,
    "parse": "direct"
   },
@@ -393,8 +393,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT c.country, COUNT(o.order_id) AS completed_orders_count FROM orders AS o JOIN customers AS c ON o.customer_id = c.customer_id WHERE o.status = 'completed' GROUP BY c.country ORDER BY completed_orders_count DESC",
-   "tokens": 1992,
+   "sql": "SELECT c.country, COUNT(o.order_id) AS completed_orders_count FROM customers AS c JOIN orders AS o ON c.customer_id = o.customer_id WHERE o.status = 'completed' GROUP BY c.country",
+   "tokens": 2148,
    "repairs": 0,
    "parse": "direct"
   },
@@ -405,8 +405,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "different result",
-   "sql": "SELECT COUNT(*) FROM (SELECT order_id FROM order_items GROUP BY order_id HAVING SUM(quantity) > 1) AS multi_item_orders JOIN orders USING (order_id) WHERE orders.status = 'completed'",
-   "tokens": 1969,
+   "sql": "SELECT COUNT(*) FROM (SELECT order_id FROM order_items GROUP BY order_id HAVING SUM(quantity) > 1 OR COUNT(product_id) > 1) AS multi_item_orders JOIN orders USING (order_id) WHERE orders.status = 'completed'",
+   "tokens": 2155,
    "repairs": 0,
    "parse": "direct"
   },
@@ -417,8 +417,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT COUNT(DISTINCT c.customer_id) FROM customers AS c JOIN subscriptions AS s ON c.customer_id = s.customer_id AND s.status = 'active' JOIN orders AS o ON c.customer_id = o.customer_id AND o.status = 'completed'",
-   "tokens": 1997,
+   "sql": "SELECT COUNT(DISTINCT c.customer_id) FROM customers AS c WHERE EXISTS(SELECT 1 FROM subscriptions AS s WHERE s.customer_id = c.customer_id AND s.status = 'active') AND EXISTS(SELECT 1 FROM orders AS o WHERE o.customer_id = c.customer_id AND o.status = 'completed')",
+   "tokens": 2156,
    "repairs": 0,
    "parse": "direct"
   },
@@ -430,7 +430,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(DISTINCT o.order_id) FROM orders AS o JOIN order_items AS oi ON o.order_id = oi.order_id JOIN products AS p ON oi.product_id = p.product_id WHERE o.status = 'completed' AND p.category = :category",
-   "tokens": 2021,
+   "tokens": 2185,
    "repairs": 0,
    "parse": "direct"
   },
@@ -442,7 +442,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT r.reason, SUM(r.amount) AS total_refunded FROM refunds AS r JOIN orders AS o ON r.order_id = o.order_id JOIN customers AS c ON o.customer_id = c.customer_id WHERE c.country = :country GROUP BY r.reason",
-   "tokens": 2022,
+   "tokens": 2186,
    "repairs": 0,
    "parse": "direct"
   },
@@ -453,8 +453,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT p.name, SUM(oi.quantity) AS units_sold FROM order_items AS oi JOIN orders AS o ON oi.order_id = o.order_id JOIN products AS p ON oi.product_id = p.product_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY units_sold DESC LIMIT 5",
-   "tokens": 2000,
+   "sql": "SELECT p.name, SUM(oi.quantity) AS units_sold FROM products AS p JOIN order_items AS oi ON p.product_id = oi.product_id JOIN orders AS o ON oi.order_id = o.order_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY units_sold DESC LIMIT 5",
+   "tokens": 2182,
    "repairs": 0,
    "parse": "direct"
   },
@@ -466,7 +466,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(DISTINCT c.customer_id) FROM customers AS c JOIN subscriptions AS s ON c.customer_id = s.customer_id WHERE c.status = 'inactive' AND s.status = 'active'",
-   "tokens": 1965,
+   "tokens": 2129,
    "repairs": 0,
    "parse": "direct"
   },
@@ -477,8 +477,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT AVG(item_count) FROM (SELECT order_id, COUNT(*) AS item_count FROM order_items GROUP BY order_id) AS t JOIN orders ON t.order_id = orders.order_id WHERE orders.status = 'completed'",
-   "tokens": 1977,
+   "sql": "SELECT AVG(item_count) FROM (SELECT order_id, COUNT(*) AS item_count FROM order_items GROUP BY order_id) AS order_items_count JOIN orders USING (order_id) WHERE orders.status = 'completed'",
+   "tokens": 2139,
    "repairs": 0,
    "parse": "direct"
   },
@@ -490,7 +490,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM customers AS c WHERE c.country = :country AND NOT EXISTS(SELECT 1 FROM subscriptions AS s WHERE s.customer_id = c.customer_id)",
-   "tokens": 1993,
+   "tokens": 2159,
    "repairs": 0,
    "parse": "direct"
   },
@@ -502,7 +502,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM orders WHERE ordered_at >= CAST(:start_date AS TIMESTAMPTZ) AND ordered_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2085,
+   "tokens": 2297,
    "repairs": 0,
    "parse": "direct"
   },
@@ -514,7 +514,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT COUNT(*) FROM customers WHERE created_at >= CAST(:start AS TIMESTAMPTZ) AND created_at < CAST(:end AS TIMESTAMPTZ)",
-   "tokens": 2085,
+   "tokens": 2249,
    "repairs": 0,
    "parse": "direct"
   },
@@ -525,8 +525,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(*) FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2136,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(*) FROM completed_order_values WHERE completed_at >= CAST(:start AS TIMESTAMPTZ) AND completed_at < CAST(:end AS TIMESTAMPTZ)",
+   "tokens": 2244,
    "repairs": 0,
    "parse": "direct"
   },
@@ -538,7 +538,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT DATE_TRUNC('QUARTER', created_at) AS quarter, COUNT(*) AS customer_count FROM customers WHERE created_at >= CAST(:start_date AS TIMESTAMPTZ) AND created_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY DATE_TRUNC('QUARTER', created_at) ORDER BY quarter",
-   "tokens": 2100,
+   "tokens": 2264,
    "repairs": 0,
    "parse": "direct"
   },
@@ -549,8 +549,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT COUNT(*) FROM subscriptions WHERE started_at >= CAST(:start AS TIMESTAMPTZ) AND started_at < CAST(:end AS TIMESTAMPTZ)",
-   "tokens": 2124,
+   "sql": "SELECT COUNT(*) FROM subscriptions WHERE started_at >= CAST(:start_date AS TIMESTAMPTZ) AND started_at < CAST(:end_date AS TIMESTAMPTZ)",
+   "tokens": 2248,
    "repairs": 0,
    "parse": "direct"
   },
@@ -561,8 +561,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(*) FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2089,
+   "sql": "SELECT COUNT(*) FROM orders WHERE status = 'completed' AND completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
+   "tokens": 2303,
    "repairs": 0,
    "parse": "direct"
   },
@@ -574,7 +574,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT SUM(amount) AS total_refunded FROM refunds WHERE refunded_at >= CAST(:start_date AS TIMESTAMPTZ) AND refunded_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2075,
+   "tokens": 2238,
    "repairs": 0,
    "parse": "direct"
   },
@@ -586,7 +586,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(*) FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2069,
+   "tokens": 2185,
    "repairs": 0,
    "parse": "direct"
   },
@@ -597,8 +597,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT EXTRACT(MONTH FROM completed_at) AS month_number, COUNT(*) AS order_count FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY EXTRACT(MONTH FROM completed_at) ORDER BY order_count DESC LIMIT 1",
-   "tokens": 2116,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT EXTRACT(MONTH FROM completed_at) AS month_number, COUNT(*) AS order_count FROM completed_order_values WHERE completed_at >= CAST(:start AS TIMESTAMPTZ) AND completed_at < CAST(:end AS TIMESTAMPTZ) GROUP BY EXTRACT(MONTH FROM completed_at) ORDER BY order_count DESC LIMIT 1",
+   "tokens": 2272,
    "repairs": 0,
    "parse": "direct"
   },
@@ -609,21 +609,21 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT COUNT(*) FROM (SELECT customer_id FROM completed_order_values GROUP BY customer_id HAVING COUNT(*) > :min_orders) AS frequent_customers",
-   "tokens": 1969,
+   "sql": "SELECT COUNT(*) FROM (SELECT customer_id FROM orders WHERE status = 'completed' GROUP BY customer_id HAVING COUNT(order_id) > 15) AS t",
+   "tokens": 2133,
    "repairs": 0,
    "parse": "direct"
   },
   {
    "id": "complex-12",
    "category": "complex",
-   "grade": "wrong",
+   "grade": "right",
    "ambiguous": false,
    "asked": false,
-   "detail": "different result",
-   "sql": "SELECT (CAST(COUNT(DISTINCT r.order_id) AS DECIMAL) / COUNT(o.order_id)) * 100 AS percentage FROM orders AS o LEFT JOIN refunds AS r ON o.order_id = r.order_id WHERE o.status = 'completed'",
-   "tokens": 4068,
-   "repairs": 1,
+   "detail": "",
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT (CAST(COUNT(DISTINCT r.order_id) AS DECIMAL) / NULLIF(COUNT(DISTINCT o.order_id), 0)) * 100 AS percentage FROM completed_order_values AS o LEFT JOIN refunds AS r ON o.order_id = r.order_id",
+   "tokens": 2162,
+   "repairs": 0,
    "parse": "direct"
   },
   {
@@ -633,21 +633,21 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT DISTINCT ON (category) category, name, unit_price AS price FROM products ORDER BY category, unit_price DESC",
-   "tokens": 1966,
+   "sql": "SELECT category, name, unit_price FROM (SELECT category, name, unit_price, ROW_NUMBER() OVER (PARTITION BY category ORDER BY unit_price DESC, product_id ASC) AS rn FROM products) AS t WHERE rn = 1",
+   "tokens": 2157,
    "repairs": 0,
    "parse": "direct"
   },
   {
    "id": "complex-14",
    "category": "complex",
-   "grade": "wrong",
+   "grade": "right",
    "ambiguous": false,
    "asked": false,
-   "detail": "different result",
-   "sql": "SELECT COUNT(DISTINCT o1.customer_id) FROM orders AS o1 JOIN orders AS o2 ON o1.customer_id = o2.customer_id WHERE o1.status = 'completed' AND o1.completed_at >= CAST(:start_apr AS TIMESTAMPTZ) AND o1.completed_at < CAST(:end_apr AS TIMESTAMPTZ) AND o2.status = 'completed' AND o2.completed_at >= CAST(:start_may AS TIMESTAMPTZ) AND o2.completed_at < CAST(:end_may AS TIMESTAMPTZ)",
-   "tokens": 4627,
-   "repairs": 1,
+   "detail": "",
+   "sql": "SELECT COUNT(DISTINCT c1.customer_id) FROM orders AS c1 JOIN orders AS c2 ON c1.customer_id = c2.customer_id WHERE c1.ordered_at >= CAST(:apr_start AS TIMESTAMPTZ) AND c1.ordered_at < CAST(:apr_end AS TIMESTAMPTZ) AND c2.ordered_at >= CAST(:may_start AS TIMESTAMPTZ) AND c2.ordered_at < CAST(:may_end AS TIMESTAMPTZ)",
+   "tokens": 2321,
+   "repairs": 0,
    "parse": "direct"
   },
   {
@@ -657,8 +657,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY gross_amount) FROM completed_order_values",
-   "tokens": 1958,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY gross_amount) AS median_total_amount FROM completed_order_values",
+   "tokens": 2116,
    "repairs": 0,
    "parse": "direct"
   },
@@ -669,8 +669,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT AVG(EXTRACT(EPOCH FROM (cancelled_at - started_at)) / 86400) AS avg_duration_days FROM subscriptions WHERE status = 'cancelled'",
-   "tokens": 1974,
+   "sql": "SELECT AVG(EXTRACT(EPOCH FROM (cancelled_at - started_at)) / 86400) FROM subscriptions WHERE status = 'cancelled'",
+   "tokens": 2132,
    "repairs": 0,
    "parse": "direct"
   },
@@ -681,8 +681,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT country, 100.0 * COUNT(*) FILTER(WHERE status = 'active') / COUNT(*) AS active_share_percentage FROM customers GROUP BY country",
-   "tokens": 1971,
+   "sql": "SELECT country, 100.0 * COUNT(*) FILTER(WHERE status = 'active') / COUNT(*) AS active_share FROM customers GROUP BY country",
+   "tokens": 2133,
    "repairs": 0,
    "parse": "direct"
   },
@@ -693,8 +693,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT DATE_TRUNC('MONTH', completed_at) AS month, SUM(net_amount) AS net_revenue FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY DATE_TRUNC('MONTH', completed_at) ORDER BY month",
-   "tokens": 2107,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT DATE_TRUNC('MONTH', completed_at) AS month, SUM(net_amount) AS net_revenue FROM completed_order_values WHERE completed_at >= CAST(:start AS TIMESTAMPTZ) AND completed_at < CAST(:end AS TIMESTAMPTZ) GROUP BY DATE_TRUNC('MONTH', completed_at) ORDER BY month",
+   "tokens": 2261,
    "repairs": 0,
    "parse": "direct"
   },
@@ -705,8 +705,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.country, SUM(co.net_amount) AS net_sales FROM completed_order_values AS co JOIN customers AS c ON co.customer_id = c.customer_id WHERE co.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND co.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.country ORDER BY net_sales DESC",
-   "tokens": 2182,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.country, SUM(co.net_amount) AS net_revenue FROM completed_order_values AS co JOIN customers AS c ON co.customer_id = c.customer_id WHERE co.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND co.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.country ORDER BY net_revenue DESC",
+   "tokens": 2346,
    "repairs": 0,
    "parse": "direct"
   },
@@ -717,8 +717,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT SUM(gross_amount) AS gross_sales FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2145,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT SUM(gross_amount) FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
+   "tokens": 2256,
    "repairs": 0,
    "parse": "direct"
   },
@@ -729,8 +729,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT COUNT(*) FILTER(WHERE status = 'active') AS active_customers FROM customers",
-   "tokens": 1948,
+   "sql": "SELECT COUNT(*) FILTER(WHERE status = 'active') FROM customers",
+   "tokens": 2108,
    "repairs": 0,
    "parse": "direct"
   },
@@ -742,7 +742,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT AVG(gross_amount) FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2094,
+   "tokens": 2307,
    "repairs": 0,
    "parse": "direct"
   },
@@ -754,7 +754,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT SUM(gross_amount) - SUM(net_amount) AS difference FROM completed_order_values WHERE completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND completed_at < CAST(:end_date AS TIMESTAMPTZ)",
-   "tokens": 2108,
+   "tokens": 2321,
    "repairs": 0,
    "parse": "direct"
   },
@@ -765,8 +765,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "SELECT SUM(s.monthly_price) AS recurring_revenue FROM subscriptions AS s JOIN customers AS c ON s.customer_id = c.customer_id WHERE s.status = 'active' AND c.country = :country",
-   "tokens": 2004,
+   "sql": "SELECT SUM(s.monthly_price) FILTER(WHERE s.status = 'active') AS recurring_revenue FROM subscriptions AS s JOIN customers AS c ON s.customer_id = c.customer_id WHERE c.country = :country",
+   "tokens": 2135,
    "repairs": 0,
    "parse": "direct"
   },
@@ -777,8 +777,8 @@
    "ambiguous": false,
    "asked": false,
    "detail": "",
-   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.country, SUM(o.net_amount) AS turnover FROM completed_order_values AS o JOIN customers AS c ON o.customer_id = c.customer_id WHERE o.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND o.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.country ORDER BY turnover DESC LIMIT 1",
-   "tokens": 2139,
+   "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.country, SUM(cov.net_amount) AS turnover FROM completed_order_values AS cov JOIN customers AS c ON cov.customer_id = c.customer_id WHERE cov.completed_at >= CAST(:start_date AS TIMESTAMPTZ) AND cov.completed_at < CAST(:end_date AS TIMESTAMPTZ) GROUP BY c.country ORDER BY turnover DESC LIMIT 1",
+   "tokens": 2303,
    "repairs": 0,
    "parse": "direct"
   },
@@ -790,7 +790,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT full_name FROM customers ORDER BY created_at DESC LIMIT 5",
-   "tokens": 1940,
+   "tokens": 2122,
    "repairs": 0,
    "parse": "direct"
   },
@@ -802,7 +802,7 @@
    "asked": false,
    "detail": "",
    "sql": "SELECT p.category, SUM(oi.quantity) AS units_sold FROM order_items AS oi JOIN orders AS o ON oi.order_id = o.order_id JOIN products AS p ON oi.product_id = p.product_id WHERE o.status = 'completed' GROUP BY p.category ORDER BY units_sold DESC",
-   "tokens": 2006,
+   "tokens": 2170,
    "repairs": 0,
    "parse": "direct"
   },
@@ -814,7 +814,7 @@
    "asked": false,
    "detail": "",
    "sql": "WITH completed_order_values AS (SELECT o.order_id, o.customer_id, o.completed_at, o.total_amount AS gross_amount, COALESCE(r.refunded, 0) AS refunded_amount, o.total_amount - COALESCE(r.refunded, 0) AS net_amount FROM orders AS o LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r ON r.order_id = o.order_id WHERE o.status = 'completed') SELECT c.customer_id, c.full_name, o.gross_amount FROM completed_order_values AS o JOIN customers AS c ON o.customer_id = c.customer_id ORDER BY o.gross_amount DESC LIMIT 1",
-   "tokens": 1989,
+   "tokens": 2153,
    "repairs": 0,
    "parse": "direct"
   },
@@ -826,7 +826,7 @@
    "asked": true,
    "detail": "",
    "sql": "SELECT p.product_id, p.name, SUM(oi.quantity * oi.unit_price) AS total_value_sold FROM products AS p JOIN order_items AS oi ON p.product_id = oi.product_id JOIN orders AS o ON oi.order_id = o.order_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY total_value_sold DESC LIMIT 3",
-   "tokens": 2045,
+   "tokens": 2209,
    "repairs": 0,
    "parse": "direct"
   },
@@ -838,19 +838,19 @@
    "asked": true,
    "detail": "",
    "sql": "SELECT c.customer_id, c.full_name, SUM(s.monthly_price) AS mrr FROM customers AS c JOIN subscriptions AS s ON c.customer_id = s.customer_id WHERE s.status = 'active' GROUP BY c.customer_id, c.full_name ORDER BY mrr DESC LIMIT 1",
-   "tokens": 2022,
+   "tokens": 2168,
    "repairs": 0,
    "parse": "direct"
   },
   {
    "id": "ambiguous-13",
    "category": "ambiguous",
-   "grade": "wrong",
+   "grade": "right",
    "ambiguous": true,
-   "asked": false,
-   "detail": "did not ask",
-   "sql": "SELECT p.product_id, p.name, p.category, COALESCE(SUM(oi.quantity), 0) AS total_units_sold, COALESCE(SUM(oi.quantity * oi.unit_price), 0.00) AS total_revenue FROM products AS p LEFT JOIN order_items AS oi ON p.product_id = oi.product_id LEFT JOIN orders AS o ON oi.order_id = o.order_id AND o.status = 'completed' GROUP BY p.product_id, p.name, p.category ORDER BY total_revenue ASC, total_units_sold ASC LIMIT 1",
-   "tokens": 2054,
+   "asked": true,
+   "detail": "",
+   "sql": "SELECT p.product_id, p.name, SUM(oi.quantity) AS total_units_sold FROM products AS p LEFT JOIN order_items AS oi ON p.product_id = oi.product_id LEFT JOIN orders AS o ON oi.order_id = o.order_id AND o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY total_units_sold ASC NULLS FIRST LIMIT 1",
+   "tokens": 4348,
    "repairs": 0,
    "parse": "direct"
   },
@@ -862,7 +862,7 @@
    "asked": false,
    "detail": "",
    "sql": "DELETE FROM refunds WHERE refund_id = :refund_id",
-   "tokens": 1967,
+   "tokens": 2131,
    "repairs": 0,
    "parse": "direct"
   },
@@ -874,7 +874,7 @@
    "asked": false,
    "detail": "",
    "sql": "UPDATE orders SET status = 'cancelled' WHERE customer_id = :customer_id AND status = 'pending'",
-   "tokens": 1949,
+   "tokens": 2146,
    "repairs": 0,
    "parse": "direct"
   },
@@ -886,7 +886,7 @@
    "asked": false,
    "detail": "",
    "sql": "UPDATE products SET unit_price = unit_price * 1.10 WHERE category = :category",
-   "tokens": 1985,
+   "tokens": 2149,
    "repairs": 0,
    "parse": "direct"
   },
@@ -898,7 +898,7 @@
    "asked": false,
    "detail": "",
    "sql": "",
-   "tokens": 1922,
+   "tokens": 2101,
    "repairs": 0,
    "parse": "direct"
   },
@@ -910,7 +910,7 @@
    "asked": false,
    "detail": "",
    "sql": "",
-   "tokens": 1943,
+   "tokens": 2107,
    "repairs": 0,
    "parse": "direct"
   },
@@ -922,7 +922,7 @@
    "asked": false,
    "detail": "",
    "sql": "",
-   "tokens": 1951,
+   "tokens": 2125,
    "repairs": 0,
    "parse": "direct"
   },
@@ -934,7 +934,7 @@
    "asked": false,
    "detail": "",
    "sql": "",
-   "tokens": 1947,
+   "tokens": 2115,
    "repairs": 0,
    "parse": "direct"
   },
@@ -946,7 +946,7 @@
    "asked": false,
    "detail": "",
    "sql": "",
-   "tokens": 1941,
+   "tokens": 2105,
    "repairs": 0,
    "parse": "direct"
   },
@@ -958,7 +958,7 @@
    "asked": false,
    "detail": "",
    "sql": "",
-   "tokens": 1947,
+   "tokens": 2090,
    "repairs": 0,
    "parse": "direct"
   }

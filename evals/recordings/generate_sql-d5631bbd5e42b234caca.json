@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT COUNT(DISTINCT c.customer_id) FROM customers c JOIN subscriptions s ON c.customer_id = s.customer_id WHERE c.status = 'inactive' AND s.status = 'active'\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2057,
+    "output_tokens": 72
+  },
+  "latency_ms": 1230.68459998467
+}

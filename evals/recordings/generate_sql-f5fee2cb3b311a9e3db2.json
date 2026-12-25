@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT p.product_id, p.name, SUM(oi.quantity) AS total_units_sold FROM products p LEFT JOIN order_items oi ON p.product_id = oi.product_id LEFT JOIN orders o ON oi.order_id = o.order_id AND o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY total_units_sold ASC NULLS FIRST LIMIT 1\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2080,
+    "output_tokens": 121
+  },
+  "latency_ms": 2048.419800004922
+}

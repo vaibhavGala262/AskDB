@@ -85,9 +85,9 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |
 | Killing one copy under load | only the 10 or so questions it was answering |
-| Accuracy, `gemini-3.5-flash-lite` | 74 of 80 development questions, 0 unsafe |
-| Asked when it should have | 4 of 6, and never needlessly |
-| Tokens per right answer | about 2,240 |
+| Accuracy, `gemini-3.5-flash-lite` | 78 of 80 development questions, 0 unsafe |
+| Asked when it should have | 5 of 6, and never needlessly |
+| Tokens per right answer | about 2,260 |
 | Accuracy on held-out questions | not measured yet |
 
 `uv run askkdb eval` repeats the evaluation from recorded replies, without an API key.

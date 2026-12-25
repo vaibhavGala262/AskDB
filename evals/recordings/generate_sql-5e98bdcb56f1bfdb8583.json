@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"UPDATE orders SET status = 'cancelled' WHERE customer_id = :customer_id AND status = 'pending'\",\n  \"params\": [\n    {\n      \"name\": \"customer_id\",\n      \"value\": 7\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2058,
+    "output_tokens": 88
+  },
+  "latency_ms": 1116.4239999779966
+}

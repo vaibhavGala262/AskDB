@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT (CAST(COUNT(DISTINCT r.order_id) AS numeric) / NULLIF(COUNT(DISTINCT o.order_id), 0)) * 100 AS percentage FROM completed_order_values o LEFT JOIN refunds r ON o.order_id = r.order_id\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2058,
+    "output_tokens": 104
+  },
+  "latency_ms": 2349.6104999794625
+}

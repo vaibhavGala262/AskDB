@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY gross_amount) AS median_total_amount FROM completed_order_values\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2057,
+    "output_tokens": 59
+  },
+  "latency_ms": 1475.0343000050634
+}

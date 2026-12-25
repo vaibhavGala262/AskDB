@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT COUNT(*) FROM completed_order_values WHERE completed_at >= CAST(:start AS timestamptz) AND completed_at < CAST(:end AS timestamptz)\",\"params\":[{\"name\":\"start\",\"value\":\"2026-06-30T00:00:00+00:00\"},{\"name\":\"end\",\"value\":\"2026-07-01T00:00:00+00:00\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2119,
+    "output_tokens": 125
+  },
+  "latency_ms": 4083.173600025475
+}

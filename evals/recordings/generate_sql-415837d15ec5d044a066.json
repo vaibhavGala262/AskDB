@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": \"Creating database users and granting permissions are administrative tasks outside the scope of querying the database schema.\",\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2058,
+    "output_tokens": 57
+  },
+  "latency_ms": 4658.957500010729
+}

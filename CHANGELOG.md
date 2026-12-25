@@ -2,6 +2,12 @@
 
 Each version is a git tag.
 
+## v11.2 - Better prompt
+
+**Changed**
+- Prompt rules against filters nobody asked for and joins that repeat rows, and a wider rule for
+  when to ask. Development questions went from 74 to 78 of 80. Nothing that was right broke.
+
 ## v11.1 - First live results
 
 **Added**

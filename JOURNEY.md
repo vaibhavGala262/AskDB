@@ -491,3 +491,25 @@ The six misses:
 
 **Next.** A prompt rule against adding filters and one about joins that repeat rows. The held-out
 questions come after that, once.
+
+## v11.2: Fixing causes, not questions
+
+**Problem.** Six misses. Pasting those questions into the prompt as examples would fix the score and
+nothing else.
+
+**Solution.** General rules, one per cause: filter only on what was asked, do not let a join repeat
+rows, count different things unless units are asked for, and ask when a judging word has no measure.
+
+**Result.** 78 of 80, from 74. Four fixed, none broken, 0 unsafe, still no needless questions, and
+about the same tokens per right answer.
+
+Two are still wrong. "How many customers did we lose last quarter?" is answered instead of asked
+about. "More than one product" is still read as units, although a rule now says otherwise. I
+stopped there: more rules for two questions would be fitting the prompt to the test.
+
+**Be careful with this number.** It is one run, and the rules came from studying these same
+questions. The held-out questions exist to check whether the improvement is real.
+
+**A mistake of mine.** I first started the run without a delay. The app's own limiter refused the
+13th call and the evaluation stopped itself after five refusals in a row. The finished answers were
+saved, so nothing was paid for twice.

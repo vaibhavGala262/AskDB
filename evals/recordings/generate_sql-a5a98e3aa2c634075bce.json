@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT COUNT(DISTINCT c1.customer_id) FROM orders AS c1 JOIN orders AS c2 ON c1.customer_id = c2.customer_id WHERE c1.ordered_at >= CAST(:apr_start AS timestamptz) AND c1.ordered_at < CAST(:apr_end AS timestamptz) AND c2.ordered_at >= CAST(:may_start AS timestamptz) AND c2.ordered_at < CAST(:may_end AS timestamptz)\",\"params\":[{\"name\":\"apr_start\",\"value\":\"2026-04-01T00:00:00Z\"},{\"name\":\"apr_end\",\"value\":\"2026-05-01T00:00:00Z\"},{\"name\":\"may_start\",\"value\":\"2026-05-01T00:00:00Z\"},{\"name\":\"may_end\",\"value\":\"2026-06-01T00:00:00Z\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2067,
+    "output_tokens": 254
+  },
+  "latency_ms": 1825.0083999882918
+}
