@@ -84,7 +84,7 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 
 | Measured | Result |
 |---|---|
-| Tests | 504, of which 226 use a real PostgreSQL |
+| Tests | 507, of which 229 use a real PostgreSQL |
 | Evaluation questions | 157: 80 development, 42 held out, 35 hard |
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |

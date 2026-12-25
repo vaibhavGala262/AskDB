@@ -2,6 +2,15 @@
 
 Each version is a git tag.
 
+## v11.7 - Two bugs found by the first CI run
+
+**Fixed**
+- Two people approving the same change at once: the second could get an internal error, although
+  the change was applied once. They are now told that the run is being worked on.
+- A run that is still being worked on is no longer reported as stopped.
+- Two servers and a worker could open 6 write connections, and the login allows 5. Each process
+  now opens one.
+
 ## v11.6 - Words that are not in the data
 
 **Added**

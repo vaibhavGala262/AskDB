@@ -13,8 +13,9 @@ from askkdb.config import DbRole, Settings
 from askkdb.db.introspect import SCHEMA
 
 # Per process. Two servers and a worker must stay within the login's own limit, which is
-# 20 for the reader and 5 for the writer.
-_POOL_SIZE = {DbRole.READER: 6, DbRole.WRITER: 2, DbRole.CONTROL: 10, DbRole.OWNER: 1}
+# 20 for the reader and 5 for the writer. One writer is enough: changes are small, short, and
+# each has waited for a person. A second one at the same moment waits its turn.
+_POOL_SIZE = {DbRole.READER: 6, DbRole.WRITER: 1, DbRole.CONTROL: 10, DbRole.OWNER: 1}
 
 Conn = psycopg.Connection[Any]
 _pools: dict[tuple[str, str], ConnectionPool[Conn]] = {}

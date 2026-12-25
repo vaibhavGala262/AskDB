@@ -4,6 +4,7 @@ Between the preview and the approval, other people keep using the database, proc
 crash and buttons get pressed twice.
 """
 
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -12,7 +13,7 @@ import psycopg
 import pytest
 
 from askkdb.agent.graph import Steps
-from askkdb.agent.service import Agent, UnknownRunError, open_agent
+from askkdb.agent.service import Agent, RunBusyError, UnknownRunError, open_agent
 from askkdb.agent.state import Outcome, Status
 from askkdb.approvals import ApprovalStore
 from askkdb.config import DbRole, Settings
@@ -171,13 +172,46 @@ def test_two_people_approving_at_once_applies_once(testland: Settings) -> None:
     with open_agent(testland, FakeLLM([RAISE_PRICE])) as agent:
         run_id = request(agent).run_id
 
-    def approve(name: str) -> Status:
+    def approve(name: str) -> str:
         with open_agent(testland, FakeLLM([])) as own_process:
-            return own_process.decide(run_id, approved=True, actor=name).status
+            try:
+                return own_process.decide(run_id, approved=True, actor=name).status
+            except RunBusyError:
+                return "busy"
 
     with ThreadPoolExecutor() as pool:
         statuses = list(pool.map(approve, ["ann", "bob"]))
     assert Status.APPLIED in statuses
+    assert set(statuses) <= {Status.APPLIED, "busy"}
+    assert owner_sql(testland, PRICE) == [(50,)]
+
+
+def test_a_second_approver_is_told_to_wait(
+    testland: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without a lock they saw a half-saved run, and got an error for a change that worked."""
+    entered, release = threading.Event(), threading.Event()
+    finish = ApprovalStore.finish
+
+    def slow(*args: Any) -> None:
+        entered.set()
+        assert release.wait(10)
+        finish(*args)
+
+    with open_agent(testland, FakeLLM([RAISE_PRICE])) as agent, ThreadPoolExecutor() as pool:
+        run_id = request(agent).run_id
+        monkeypatch.setattr(ApprovalStore, "finish", slow)
+        first = pool.submit(agent.decide, run_id, approved=True, actor="ann")
+        try:
+            assert entered.wait(10)
+            with pytest.raises(RunBusyError):
+                agent.decide(run_id, approved=True, actor="bob")
+            with pytest.raises(RunBusyError):
+                agent.show(run_id)  # It has not failed, it is not finished yet.
+        finally:
+            release.set()
+        assert first.result().status is Status.APPLIED
+        assert agent.decide(run_id, approved=True, actor="bob").status is Status.APPLIED
     assert owner_sql(testland, PRICE) == [(50,)]
 
 

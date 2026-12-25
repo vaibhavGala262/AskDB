@@ -130,7 +130,7 @@ def create_app(
         code = next((c for kind, c in _STATUS_CODES if isinstance(exc, kind)), 500)
         return JSONResponse({"detail": str(exc)}, code)
 
-    for kind in (*USER_FACING, WorkflowError, RunBusyError):
+    for kind in (*USER_FACING, WorkflowError):
         app.add_exception_handler(kind, expected)
 
     # Plain `def` endpoints: FastAPI runs them in threads, which suits blocking work.

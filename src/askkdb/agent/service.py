@@ -64,7 +64,7 @@ class Agent:
 
     @contextmanager
     def _only_one(self, run_id: str) -> Iterator[None]:
-        """Stop a double click from paying for the same model call twice.
+        """Stop two requests, such as a double click, from working on the same run at once.
 
         The lock is in the database, so it also works between two servers, and it goes
         away by itself if the process dies.
@@ -85,6 +85,9 @@ class Agent:
         snapshot = self._graph.get_state(self._config(run_id))
         if not snapshot.values:
             raise UnknownRunError("There is no such run.")
+        if not snapshot.interrupts and "status" not in snapshot.values:
+            with self._only_one(run_id):  # Being worked on, or did it stop?
+                snapshot = self._graph.get_state(self._config(run_id))
         waiting = {"__interrupt__": snapshot.interrupts} if snapshot.interrupts else {}
         # Neither waiting nor finished: the process stopped part-way through.
         stopped = {"status": Status.FAILED, "message": "This run stopped before it finished."}
@@ -102,8 +105,14 @@ class Agent:
     def decide(self, run_id: str, *, approved: bool, actor: str) -> Outcome:
         """Approve or reject the change a run is waiting on.
 
-        Deciding again after it was applied is safe: the first decision stands.
+        Deciding again after it was applied is safe: the first decision stands. Only one
+        request at a time, because a run that is still being saved can look finished
+        before its result is there.
         """
+        with self._only_one(run_id):
+            return self._decide(run_id, approved=approved, actor=actor)
+
+    def _decide(self, run_id: str, *, approved: bool, actor: str) -> Outcome:
         snapshot = self._graph.get_state(self._config(run_id))
         if not snapshot.values.get("approval_id"):
             raise UnknownRunError(f"Run {run_id} is not waiting for approval.")

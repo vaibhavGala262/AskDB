@@ -614,3 +614,27 @@ The one that broke may be chance, since each version ran only once. I cannot tel
 
 **What these numbers are worth.** Both sets have now been used for tuning, so neither is a fair test
 any more. The fair numbers are 42 of 42 held out (v11.3 prompt) and 26 of 35 hard on the first run.
+
+## v11.7: What the first CI run found
+
+**Problem.** Every test passed on my laptop. The first run on GitHub failed 10 of 504. It would have
+been easy to call the tests flaky and run them again. Both causes were real bugs.
+
+| Failures | Cause | Fix |
+|---|---|---|
+| 9 | Each process could open 2 write connections. Two servers and a worker need 6, and the login allows 5 | One per process |
+| 1 | Answering locked the run and approving did not. A second approver could read a run that was half saved, and got an error | Approving takes the same lock |
+
+**Why not raise the connection limit?** It is a safety limit on the login that can change data.
+Changes are short and have waited for a person, so waiting a moment for another one is fine.
+
+**Was any data at risk?** No. The receipt from v4 still made sure that the change was applied once.
+The second person got an error for a change that had worked, which is bad enough: they might have
+asked for it again.
+
+**How it was checked.** I reproduced the nine failures in a Linux container before changing
+anything. The race depends on timing, so its test stops the first approval half-way and then sends
+the second. Both new tests fail on the old code.
+
+**Lesson.** The comment next to the pool sizes said that they fit the limit. Nobody had done the sum.
+Now a test does it.
