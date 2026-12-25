@@ -103,7 +103,11 @@ def test_pooled_connections_survive_a_schema_change(shop: Settings) -> None:
 @pytest.mark.parametrize("question", QUESTIONS)
 def test_the_demo_model_works_end_to_end(seeded: Settings, question: str) -> None:
     with open_agent(seeded, DemoLLM()) as agent:
-        outcome = agent.ask(question, actor="t")
+        after = None
+        if question.startswith("And "):  # A follow-up means nothing by itself.
+            assert agent.ask(question, actor="t").status is Status.CANNOT_ANSWER
+            after = agent.ask("What was our revenue last month?", actor="t").run_id
+        outcome = agent.ask(question, actor="t", after=after)
         if outcome.status is Status.AWAITING_ANSWER:
             outcome = agent.answer(outcome.run_id, "1")
         assert outcome.status in (Status.ANSWERED, Status.AWAITING_APPROVAL), outcome.message

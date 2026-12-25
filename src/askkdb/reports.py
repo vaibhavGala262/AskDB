@@ -39,6 +39,7 @@ class Report(BaseModel):
     run_id: str
     reported_by: str
     reason: str
+    earlier: list[str] = []
     question: str
     replies: list[str]
     sql: str
@@ -57,6 +58,7 @@ class Report(BaseModel):
         return EvalItem(
             id=f"reported-{self.report_id:03}",
             category="reported",
+            earlier=self.earlier,
             question=self.question,
             gold_sql=self.correct_sql,
             ordered=self.ordered,
@@ -79,12 +81,14 @@ class ReportStore:
             raise ReportError("Say what is wrong with the answer.")
         with self._connect() as conn, conn.cursor(row_factory=class_row(Report)) as cursor:
             cursor.execute(
-                """INSERT INTO reports (run_id, reported_by, reason, question, replies, sql, params)
-                   VALUES (%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING *""",
+                """INSERT INTO reports (run_id, reported_by, reason, earlier, question,
+                                        replies, sql, params)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING RETURNING *""",
                 [
                     run.run_id,
                     by,
                     reason,
+                    Jsonb(run.earlier.questions if run.earlier else []),
                     run.question,
                     Jsonb([a.answer for a in run.answered]),
                     run.sql,

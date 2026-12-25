@@ -1,0 +1,104 @@
+# Questions that only make sense after another one. "Today" is 2026-07-01.
+# Written with v13, before any model had seen them.
+- id: follow-month-before
+  category: follow-up
+  earlier:
+    - "What was our net revenue last month?"
+  question: "And the month before?"
+  gold_sql: >-
+    SELECT sum(net) FROM (SELECT o.completed_at, o.customer_id, o.total_amount - coalesce((SELECT sum(amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-05-01' AND completed_at < '2026-06-01'
+- id: follow-previous-month
+  category: follow-up
+  earlier:
+    - "How many orders were placed last month?"
+  question: "what about the previous month"
+  gold_sql: >-
+    SELECT count(*) FROM orders WHERE ordered_at >= '2026-05-01' AND ordered_at < '2026-06-01'
+- id: follow-two-steps-back
+  category: follow-up
+  earlier:
+    - "What was our net revenue last month?"
+    - "And the month before?"
+  question: "and the month before that?"
+  gold_sql: >-
+    SELECT sum(net) FROM (SELECT o.completed_at, o.customer_id, o.total_amount - coalesce((SELECT sum(amount) FROM refunds r WHERE r.order_id = o.order_id), 0) AS net FROM orders o WHERE o.status = 'completed') v WHERE completed_at >= '2026-04-01' AND completed_at < '2026-05-01'
+- id: follow-quarter-before
+  category: follow-up
+  earlier:
+    - "How many new customers signed up last quarter?"
+  question: "And the quarter before that?"
+  gold_sql: >-
+    SELECT count(*) FROM customers WHERE created_at >= '2026-01-01' AND created_at < '2026-04-01'
+- id: follow-named-month
+  category: follow-up
+  earlier:
+    - "How many orders were completed in May 2026?"
+  question: "and the month before?"
+  gold_sql: >-
+    SELECT count(*) FROM orders WHERE status = 'completed' AND completed_at >= '2026-04-01' AND completed_at < '2026-05-01'
+- id: follow-other-value
+  category: follow-up
+  earlier:
+    - "How many customers do we have in Germany?"
+  question: "And in Japan?"
+  gold_sql: >-
+    SELECT count(*) FROM customers WHERE country = 'Japan'
+- id: follow-add-filter
+  category: follow-up
+  earlier:
+    - "How many customers do we have in Brazil?"
+  question: "only the active ones"
+  gold_sql: >-
+    SELECT count(*) FROM customers WHERE country = 'Brazil' AND status = 'active'
+- id: follow-add-grouping
+  category: follow-up
+  earlier:
+    - "How many customers do we have?"
+  question: "Split that by country."
+  gold_sql: >-
+    SELECT country, count(*) FROM customers GROUP BY country
+- id: follow-other-measure
+  category: follow-up
+  earlier:
+    - "What was our net revenue last month?"
+  question: "and gross sales?"
+  gold_sql: >-
+    SELECT sum(total_amount) FROM orders WHERE status = 'completed' AND completed_at >= '2026-06-01' AND completed_at < '2026-07-01'
+- id: follow-other-limit
+  category: follow-up
+  earlier:
+    - "Which 2 products have the highest price? Give name and price."
+  question: "Make it the top 5."
+  gold_sql: >-
+    SELECT name, unit_price FROM products ORDER BY unit_price DESC LIMIT 5
+  ordered: true
+- id: follow-flip-order
+  category: follow-up
+  earlier:
+    - "Which 3 products have the highest price? Give name and price."
+  question: "and the 3 cheapest?"
+  gold_sql: >-
+    SELECT name, unit_price FROM products ORDER BY unit_price LIMIT 3
+  ordered: true
+- id: follow-two-changes
+  category: follow-up
+  earlier:
+    - "How many orders did customers from Germany place last month?"
+  question: "Same for India, but the month before."
+  gold_sql: >-
+    SELECT count(*) FROM orders JOIN customers USING (customer_id) WHERE country = 'India' AND orders.ordered_at >= '2026-05-01' AND orders.ordered_at < '2026-06-01'
+- id: follow-keeps-filters
+  category: follow-up
+  earlier:
+    - "How many customers in Japan are inactive?"
+    - "And in Brazil?"
+  question: "and in India?"
+  gold_sql: >-
+    SELECT count(*) FROM customers WHERE country = 'India' AND status = 'inactive'
+- id: follow-new-subject
+  category: follow-up
+  earlier:
+    - "What was our net revenue last month?"
+  question: "How many products are in the Books category?"
+  gold_sql: >-
+    SELECT count(*) FROM products WHERE category = 'Books'

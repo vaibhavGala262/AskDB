@@ -19,6 +19,7 @@ from askkdb.agent.state import Outcome, PendingApproval, Status
 from askkdb.config import DbRole, Settings
 from askkdb.db.connection import DatabaseUnavailableError, connect
 from askkdb.errors import USER_FACING
+from askkdb.followup import FollowUpError
 from askkdb.identity import Role, User, UserStore
 from askkdb.limits import Limits, SharedWindow
 from askkdb.llm.base import LLMClient, LLMError, LLMRateLimitError
@@ -31,6 +32,7 @@ from askkdb.workflows import Schedule, Workflow, WorkflowError, WorkflowStore
 
 class Question(BaseModel):
     question: str = Field(max_length=MAX_QUESTION_LENGTH)
+    after: str | None = None  # the run this question continues
 
 
 class Answer(BaseModel):
@@ -70,6 +72,7 @@ _STATUS_CODES: list[tuple[type[Exception], int]] = [
     (InvalidQuestionError, 422),
     (WorkflowError, 422),
     (ReportError, 422),
+    (FollowUpError, 422),
     (UnknownRunError, 404),
     (RunBusyError, 409),
     (DailyLimitError, 429),
@@ -152,7 +155,7 @@ def create_app(
     @app.post("/v1/questions")
     def ask(body: Question, user: Caller, agent: TheAgent) -> Outcome:
         within_limit(user)
-        return agent.ask(body.question, actor=user.name)
+        return agent.ask(body.question, actor=user.name, after=body.after)
 
     @app.get("/v1/runs/{run_id}")
     def show_run(run_id: str, user: Caller, agent: TheAgent) -> Outcome:
@@ -220,6 +223,9 @@ def create_app(
         run = agent.show(body.run_id)
         if run.status is not Status.ANSWERED or not run.sql:
             raise WorkflowError("Only a question that was answered can be scheduled.")
+        if run.earlier:
+            # Its dates may come from the earlier question, and then they would never move on.
+            raise WorkflowError("Ask this as one complete question, then schedule that.")
         return workflows.save(
             name=body.name,
             owner=user.name,

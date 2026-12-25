@@ -214,6 +214,22 @@ class SemanticLayer:
                 )
         return notes
 
+    def inherited(self, questions: list[str], used: tuple[str, ...], sql: str) -> list[str]:
+        """The same for a follow-up that names no measure: what it kept from before."""
+        for question in reversed(questions):
+            if names := self.definitions.mentioned(question):
+                metrics = {name: self.definitions.metrics[name] for name in names}
+                return [
+                    f"{name.replace('_', ' ').capitalize()}: {metric.meaning}"
+                    for name, metric in metrics.items()
+                    if metric.source in used and _names(metric.expression) <= _names(sql)
+                ]
+        return []
+
+
+def _names(sql: str) -> set[str]:
+    return {c.name for c in sqlglot.parse_one(sql, read="postgres").find_all(exp.Column)}
+
 
 def _columns(
     conn: psycopg.Connection[Any], name: str, sql: str, tables: Mapping[str, Table]

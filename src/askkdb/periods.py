@@ -17,6 +17,15 @@ _PHRASE = re.compile(
     r"|(?P<unit>week|month|quarter|year)))\b(?!\s+of\b)",
     re.IGNORECASE,
 )
+# In a follow-up, these count back from the period of the last question, not from today.
+_BEFORE = re.compile(
+    r"\b(?:the\s+)?(?:(?:previous|prior)\s+(?:(?P<count>\d{1,3})\s+)?"
+    r"(?P<unit>day|week|month|quarter|year)s?\b(?!\s+of\b)"
+    r"|(?:(?P<count2>\d{1,3})\s+)?(?P<unit2>day|week|month|quarter|year)s?\s+before\b"
+    # "The month before" is relative. "The month before June" is not.
+    r"(?:\s+(?:that|this|it)\b)?(?!\s+(?!(?:for|in|by|and|but|too|as|only|please)\b)\w))",
+    re.IGNORECASE,
+)
 _MONTHS = {"month": 1, "quarter": 3, "year": 12}
 _DATE_LITERAL = re.compile(r"'(\d{4}-\d{2}-\d{2}[^']*)'")
 
@@ -71,6 +80,38 @@ def find_periods(text: str, today: date, zone: tzinfo) -> list[Period]:
     return list(found.values())
 
 
+def find_later_periods(text: str, today: date, zone: tzinfo, earlier: list[Period]) -> list[Period]:
+    """The periods named in a follow-up.
+
+    After a question about June, "the previous month" is May, whatever today is. If the
+    earlier period is not known, it is left to the model, which can see the last query.
+    """
+    found = []
+    for match in _BEFORE.finditer(text):
+        unit = (match["unit"] or match["unit2"]).lower()
+        count = int(match["count"] or match["count2"] or 1)
+        if len(earlier) != 1 or not count:
+            continue
+        first, last = (m.astimezone(zone).date() for m in (earlier[0].start, earlier[0].end))
+        # "The year before" after a question about June may mean June of last year.
+        if not _is_whole(unit, first, last):
+            continue
+        start = _step(unit, first, -count)
+        bounds = [datetime(d.year, d.month, d.day, tzinfo=zone) for d in (start, first)]
+        phrase = " ".join(match[0].lower().split())
+        found.append(Period(phrase, bounds[0], bounds[1], is_over=first <= today))
+    return [*found, *find_periods(_BEFORE.sub(" ", text), today, zone)]
+
+
+def _is_whole(unit: str, first: date, last: date) -> bool:
+    """True if the span is one or more complete units, such as 3 months."""
+    count, end = 1, _step(unit, first, 1)
+    while end < last:
+        count += 1
+        end = _step(unit, first, count)
+    return end == last and _containing(unit, first) == first
+
+
 def _moment(value: object, zone: tzinfo | None) -> datetime | None:
     if not isinstance(value, str):
         return None
@@ -87,17 +128,18 @@ def uses(value: object, moment: datetime) -> bool:
     return _moment(value, moment.tzinfo) == moment
 
 
+def is_used(period: Period, sql: str, values: list[object]) -> bool:
+    """True if the query has the dates of this period in it."""
+    used = {_moment(value, period.start.tzinfo) for value in [*values, *_DATE_LITERAL.findall(sql)]}
+    # A period still running needs no upper bound.
+    return ({period.start, period.end} if period.is_over else {period.start}) <= used
+
+
 def check_periods(periods: list[Period], sql: str, values: list[object]) -> list[str]:
     """Say which dates each phrase meant, and warn if the query used others."""
-    if not periods:
-        return []
-    zone = periods[0].start.tzinfo
-    used = {_moment(value, zone) for value in [*values, *_DATE_LITERAL.findall(sql)]}
     notes = []
     for period in periods:
-        # A period still running needs no upper bound.
-        expected = {period.start, period.end} if period.is_over else {period.start}
-        if expected <= used:
+        if is_used(period, sql, values):
             notes.append(f"{period.phrase.capitalize()}: {period.describe()}")
         else:
             notes.append(

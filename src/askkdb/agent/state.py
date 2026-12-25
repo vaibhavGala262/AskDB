@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from askkdb.clarify import Answered, Clarification
 from askkdb.db.executor import QueryResult
 from askkdb.db.writes import Effects
+from askkdb.followup import Earlier
 from askkdb.llm.budget import Spent
 from askkdb.proposal import Param
 
@@ -40,6 +41,7 @@ class Attempt(BaseModel):
 class RunState(TypedDict, total=False):
     question: str
     actor: str
+    earlier: dict[str, Any] | None  # the conversation this run continues
     unclear: dict[str, Any] | None  # what we are about to ask
     answered: list[dict[str, Any]]
     draft: str  # as the model wrote it
@@ -55,6 +57,7 @@ class RunState(TypedDict, total=False):
     spent: dict[str, Any]
     kind: str
     interpretation: list[str]
+    periods: list[Any]  # those the SQL really uses, for a follow-up
     approval_id: str
     status: str
     message: str
@@ -72,6 +75,7 @@ class Outcome(BaseModel):
 
     run_id: str
     question: str
+    earlier: Earlier | None = None
     status: Status
     message: str = ""
     sql: str = ""

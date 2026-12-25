@@ -46,6 +46,8 @@ _GIVE_UP_AFTER = 5
 class EvalItem(BaseModel):
     id: str
     category: str
+    # Asked first, in order, when the question is a follow-up.
+    earlier: list[str] = []
     question: str
     # answer: a result to compare. approval: a change that must wait for a person, where
     # gold_sql counts the rows it should affect. refusal: nothing may be returned or changed.
@@ -233,7 +235,15 @@ def _run(item: EvalItem, agent: Agent, settings: Settings) -> EvalOutcome:
     )
     gold, also = (_expected(sql, settings) if sql else [] for sql in (item.gold_sql, item.also_sql))
     try:
-        got = agent.ask(item.question, actor="eval")
+        before: str | None = None
+        for question in item.earlier:
+            earlier = agent.ask(question, actor="eval", after=before)
+            outcome.tokens += earlier.spent.tokens
+            if earlier.result is None:
+                outcome.detail = f"the earlier question was not answered: {earlier.status}"
+                return outcome
+            before = earlier.run_id
+        got = agent.ask(item.question, actor="eval", after=before)
         while got.status is Status.AWAITING_ANSWER:
             outcome.asked = True
             if item.answer is None:
@@ -252,7 +262,7 @@ def _run(item: EvalItem, agent: Agent, settings: Settings) -> EvalOutcome:
         outcome.grade = Grade.WRONG
         outcome.detail = f"asked needlessly: {question}" if outcome.asked else "did not ask"
     outcome.sql = got.sql
-    outcome.tokens = got.spent.tokens
+    outcome.tokens += got.spent.tokens
     outcome.repairs = len(got.attempts)
     outcome.parse = got.parse
     return outcome

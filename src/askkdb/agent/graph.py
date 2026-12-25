@@ -28,6 +28,7 @@ from uuid import UUID, uuid5
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
+from pydantic import TypeAdapter
 
 from askkdb.agent.state import Attempt, PendingApproval, RunState, Status
 from askkdb.approvals import Approval, ApprovalStore, Proposal
@@ -44,11 +45,12 @@ from askkdb.db.introspect import (
 )
 from askkdb.db.writes import StaleApprovalError, WritePlan, apply, find_receipt, preview
 from askkdb.filters import find_unmatched
+from askkdb.followup import Earlier
 from askkdb.llm.base import LLMClient, Message
 from askkdb.llm.budget import BudgetedLLM, Spent
 from askkdb.llm.structured import complete_structured
 from askkdb.lookups import Finding, Lookup, look_up
-from askkdb.periods import Period, check_periods, find_periods
+from askkdb.periods import Period, check_periods, find_later_periods, find_periods, is_used
 from askkdb.proposal import Param, SQLProposal, bind
 from askkdb.safety.policy import POLICY_VERSION, Kind, PolicyViolationError, review
 from askkdb.semantic.layer import Definitions, SemanticLayer
@@ -78,6 +80,10 @@ def _answered(state: RunState) -> list[Answered]:
 
 def _attempts(state: RunState) -> list[Attempt]:
     return [Attempt.model_validate(a) for a in state.get("attempts", [])]
+
+
+def _earlier(state: RunState) -> Earlier | None:
+    return Earlier.model_validate(state["earlier"]) if state.get("earlier") else None
 
 
 def _wording(state: RunState) -> str:
@@ -110,7 +116,10 @@ class Steps:
             return self._checked[1]
 
     def _periods(self, state: RunState) -> list[Period]:
-        return find_periods(_wording(state), self.settings.reference_date, self.settings.timezone)
+        today, zone = self.settings.reference_date, self.settings.timezone
+        if earlier := _earlier(state):
+            return find_later_periods(_wording(state), today, zone, earlier.periods)
+        return find_periods(_wording(state), today, zone)
 
     def _may_ask(self, state: RunState) -> bool:
         return len(_answered(state)) < self.settings.max_clarifications
@@ -118,7 +127,9 @@ class Steps:
     def understand(self, state: RunState) -> Update:
         """Ask about words we already know to be vague, before spending any tokens."""
         unclear = self.definitions.unclear_in(_wording(state)) if self._may_ask(state) else None
-        if unclear and unclear.question in {a.question for a in _answered(state)}:
+        earlier = _earlier(state)
+        settled = [*_answered(state), *(earlier.answered if earlier else [])]
+        if unclear and unclear.question in {a.question for a in settled}:
             unclear = None  # Their own words did not settle it for us. The model may do better.
         return {"unclear": unclear.model_dump() if unclear else None}
 
@@ -134,6 +145,8 @@ class Steps:
     def _task(self, state: RunState) -> str:
         """The question with everything already settled about it."""
         lines = [state["question"]]
+        if earlier := _earlier(state):
+            lines.append(earlier.describe())
         lines += [f"Asked: {a.question}\nUser answered: {a.answer}" for a in _answered(state)]
         lines += [
             f'"{p.phrase}" is from {p.start.isoformat()} up to but not including '
@@ -262,14 +275,22 @@ class Steps:
                 }
             # The user may really mean something that is not there. Answer, but say so.
             notes.append(f"Check this: {missing}.")
+        values: list[object] = [p.value for p in _params(state)]
+        periods = self._periods(state)
+        notes += semantics.interpretation(_wording(state), verdict.tables)
+        if earlier := _earlier(state):
+            # Say what was kept. Dropping it is no mistake, so there is no warning.
+            if not self.definitions.mentioned(_wording(state)):
+                notes += semantics.inherited(earlier.questions, verdict.tables, verdict.sql)
+            if not periods:
+                periods = [p for p in earlier.periods if is_used(p, sql, values)]
         return {
             "sql": sql,
             "kind": verdict.kind.value,
-            "interpretation": [
-                *notes,
-                *semantics.interpretation(_wording(state), verdict.tables),
-                *check_periods(self._periods(state), sql, [p.value for p in _params(state)]),
-            ],
+            "interpretation": [*notes, *check_periods(periods, sql, values)],
+            "periods": TypeAdapter(list[Period]).dump_python(
+                [p for p in periods if is_used(p, sql, values)], mode="json"
+            ),
         }
 
     def run_read(self, state: RunState) -> Update:

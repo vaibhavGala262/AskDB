@@ -45,6 +45,11 @@ change what "revenue" means for everybody. A reviewer writes the right query, an
 really gives a different result. Out comes a test question, so once it is fixed it stays fixed.
 *Trade-off:* it needs a reviewer who knows SQL.
 
+**8. "The previous month" (v13).** For follow-up questions the model gets the earlier questions and the last
+SQL. The risk was in our own code: it worked out "previous month" from today. After a question about
+June it would have insisted on June again. Now it counts back from the period the last query really
+used, and stays silent when it is not sure.
+
 ## Questions to expect
 
 **Why LangGraph, and why only from v4?** Until then it was a straight line, and functions were
@@ -86,6 +91,8 @@ schemas, and tracing across services with OpenTelemetry.
 - On 35 harder questions the first run gave 26 right (74%). The scorer first said 24, because it
   rejected two right answers for how they named the months. Fixes brought it to 31,
   but by then I had studied the failures, so 26 is the fair number.
+- Follow-up questions and the feedback loop are tested with scripted models only. Their effect on
+  real answers has not been measured.
 - The load numbers come from one laptop and a scripted model with a fixed delay.
 - It has not been deployed to a cloud.
 - An outside review of the plan found the approval race, and AI tools helped write the code. Be

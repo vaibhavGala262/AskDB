@@ -2,6 +2,18 @@
 
 Each version is a git tag.
 
+## v13 - Follow-up questions
+
+**Added**
+- A question can continue an answered one: `askkdb chat`, `askkdb ask "..." --after RUN_ID`, or `after`
+  in the API.
+- "The month before" and "the previous month" count back from the earlier question, in code.
+- The answer says which period and measure were kept.
+- 14 follow-up questions for the evaluation. They have not been run against a real model yet.
+
+**Limits**
+- A follow-up cannot be scheduled. Its dates may come from the earlier question.
+
 ## v12 - Reporting wrong answers
 
 **Added**

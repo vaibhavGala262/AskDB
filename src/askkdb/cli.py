@@ -141,30 +141,54 @@ def _show(outcome: Outcome) -> None:
     console.print(f"[dim]run {outcome.run_id}, {outcome.spent.tokens} tokens[/dim]")
 
 
-def _converse(agent: Agent, outcome: Outcome, actor: str) -> None:
+def _converse(agent: Agent, outcome: Outcome, actor: str) -> Outcome:
     """Show an outcome and, at a terminal, carry on until the run is finished."""
     _show(outcome)
     while outcome.status is Status.AWAITING_ANSWER:
         if not console.is_terminal:
             console.print(f'Answer with: askkdb answer {outcome.run_id} "..."')
-            return
+            return outcome
         outcome = agent.answer(outcome.run_id, typer.prompt("A number, or your own words"))
         _show(outcome)
     if outcome.status is Status.AWAITING_APPROVAL:
         if not console.is_terminal:
             console.print(f"Approve with: askkdb approve {outcome.run_id}")
-            return
+            return outcome
         approved = typer.confirm("Make this change?", default=False)
         outcome = agent.decide(outcome.run_id, approved=approved, actor=actor)
         _show(outcome.model_copy(update={"sql": "", "params": [], "interpretation": []}))
+    return outcome
 
 
 @app.command()
-def ask(question: str) -> None:
+def ask(
+    question: str,
+    after: Annotated[str | None, typer.Option(help="The run this question continues.")] = None,
+) -> None:
     """Ask a question, or ask for a change."""
     actor = getpass.getuser()
     with _agent() as agent:
-        _converse(agent, agent.ask(question, actor=actor), actor)
+        _converse(agent, agent.ask(question, actor=actor, after=after), actor)
+
+
+@app.command()
+def chat() -> None:
+    """Ask several questions, where each may build on the one before."""
+    actor = getpass.getuser()
+    console.print("[dim]Empty line to stop. Type new to start again from nothing.[/dim]")
+    last: str | None = None
+    with _agent() as agent:
+        while question := typer.prompt(">", default="", show_default=False, prompt_suffix=" "):
+            if question.strip().lower() == "new":
+                last = None
+                continue
+            try:
+                outcome = _converse(agent, agent.ask(question, actor=actor, after=last), actor)
+            except USER_FACING as exc:
+                console.print(f"[red]{escape(str(exc))}[/red]")  # The conversation goes on.
+                continue
+            if outcome.result:
+                last = outcome.run_id
 
 
 @app.command()
@@ -228,7 +252,7 @@ def usage() -> None:
 
 @app.command("eval")
 def run_eval(
-    split: Annotated[str, typer.Option(help="dev, held_out, hard or reported")] = "dev",
+    split: Annotated[str, typer.Option(help="dev, held_out, hard, follow_ups or reported")] = "dev",
     live: Annotated[bool, typer.Option(help="Call the real model for missing recordings.")] = False,
     delay: Annotated[float, typer.Option(help="Seconds between questions, for rate limits.")] = 0,
     gate: Annotated[bool, typer.Option(help="Fail if worse than the saved baseline.")] = False,
@@ -253,7 +277,7 @@ def run_eval(
         agent = Agent(settings, llm, InMemorySaver())
         outcomes = evaluate(load_items(split), agent, settings, delay_s=delay)
     report = Report(model=llm.name, split=split, outcomes=outcomes)
-    if split in ("dev", "reported"):
+    if split != "held_out":
         # Failures on held-out questions stay hidden, so nobody tunes against them.
         table = Table("id", "result", "detail")
         for o in outcomes:
@@ -356,7 +380,7 @@ def report_list() -> None:
     table = Table("report", "from", "question", "what is wrong")
     with _reports() as reports:
         for r in reports.waiting():
-            question = "\n".join([r.question, *(f"> {reply}" for reply in r.replies)])
+            question = "\n".join([*r.earlier, r.question, *(f"> {reply}" for reply in r.replies)])
             table.add_row(str(r.report_id), *map(escape, (r.reported_by, question, r.reason)))
     console.print(table)
 
@@ -369,6 +393,8 @@ def report_show(report_id: int) -> None:
     for label, text in (("Question", r.question), ("Wrong because", r.reason), ("Note", r.note)):
         if text:
             console.print(f"{label}: {text}", markup=False)
+    for before in r.earlier:
+        console.print(f"Asked earlier: {before}", markup=False)
     for reply in r.replies:
         console.print(f"Answered: {reply}", markup=False)
     console.print(Syntax(r.sql or "-- there was no query", "sql", word_wrap=True))

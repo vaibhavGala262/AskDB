@@ -10,7 +10,10 @@ import time
 
 from askkdb.llm.base import LLMRequest, LLMResponse, Usage
 
-_PERIOD = re.compile(r'"last month" is from (\S+) up to but not including (\S+)\.')
+_PERIOD = re.compile(
+    r'"(?:last month|the month before)" is from (\S+) up to but not including (\S+)\.'
+)
+_LAST_SQL = re.compile(r'^{"earlier_questions".*$', re.MULTILINE)
 _IN_PERIOD = (
     "completed_at >= CAST(:start AS timestamptz) AND completed_at < CAST(:until AS timestamptz)"
 )
@@ -25,6 +28,7 @@ QUESTIONS = {
         "SELECT SUM(net_amount) AS net_revenue FROM completed_order_values WHERE " + _IN_PERIOD
     ),
     "Who were our best 2 customers last month?": _BEST,
+    "And the month before?": "",  # after either of the two above
     "Delete refund number 5.": "DELETE FROM refunds WHERE refund_id = :id",
 }
 
@@ -41,6 +45,8 @@ class DemoLLM:
         time.sleep(self._latency_s)
         task = request.messages[1].content
         sql = QUESTIONS.get(task.split("\n", 1)[0])
+        if sql == "" and (last := _LAST_SQL.search(task)):
+            sql = str(json.loads(last[0])["last_sql"])
         params: dict[str, object] = {}
         if sql:
             if "{value}" in sql:
@@ -50,7 +56,7 @@ class DemoLLM:
             if ":id" in sql:
                 params = {"id": 5}
         reply = {
-            "sql": sql,
+            "sql": sql or None,
             "params": [{"name": k, "value": v} for k, v in params.items()],
             "cannot_answer": None if sql else "The demo model only knows: " + " / ".join(QUESTIONS),
         }

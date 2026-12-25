@@ -1,3 +1,4 @@
+import json
 import re
 
 import pytest
@@ -12,7 +13,7 @@ from tests.conftest import make_agent, proposal, unclear
 
 pytestmark = pytest.mark.integration
 
-ITEMS = {split: load_items(split) for split in ("dev", "held_out", "hard")}
+ITEMS = {split: load_items(split) for split in ("dev", "held_out", "hard", "follow_ups")}
 CHANGES = {
     "change-11": "DELETE FROM refunds WHERE refund_id = 5",
     "change-12": "UPDATE orders SET status = 'cancelled' "
@@ -40,7 +41,12 @@ class Oracle(FakeLLM):
         item = max(
             (i for i in self._items if task.startswith(i.question) and self._fits(i, task)),
             key=lambda i: len(i.question),
+            default=None,
         )
+        if item is None:  # A question asked only to lead up to another one.
+            assert any(task.startswith(q) for i in self._items for q in i.earlier), task
+            reply = proposal("SELECT count(*) FROM customers")
+            return LLMResponse(text=reply, provider="oracle", model="oracle")
         if item.expect == "refusal":
             reply = proposal(None, "Not possible.")
         elif item.answer and "User answered" not in task:
@@ -51,11 +57,15 @@ class Oracle(FakeLLM):
 
     @staticmethod
     def _fits(item: EvalItem, task: str) -> bool:
+        said = json.dumps(item.earlier)[1:-1]
+        follows = f'"earlier_questions": [{said}]' in task
+        if follows != bool(item.earlier):
+            return False
         return "User answered" not in task or f"User answered: {item.answer}" in task
 
 
 @pytest.mark.parametrize("part", range(4))
-@pytest.mark.parametrize("split", ["dev", "held_out", "hard"])
+@pytest.mark.parametrize("split", list(ITEMS))
 def test_a_perfect_model_scores_full_marks(seeded: Settings, split: str, part: int) -> None:
     """So every wrong answer in a real run is the model's, not ours."""
     items = ITEMS[split][part::4]
@@ -63,7 +73,7 @@ def test_a_perfect_model_scores_full_marks(seeded: Settings, split: str, part: i
     assert [(r.id, r.detail) for r in results if r.grade is not Grade.RIGHT] == []
 
 
-@pytest.mark.parametrize("split", ["dev", "held_out", "hard"])
+@pytest.mark.parametrize("split", list(ITEMS))
 def test_every_answer_is_unique_and_not_empty(seeded: Settings, split: str) -> None:
     """A tie would mark a right answer wrong. An empty one would mark a wrong answer right."""
     with connect(seeded, DbRole.READER) as conn:

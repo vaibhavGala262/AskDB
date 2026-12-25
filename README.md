@@ -25,6 +25,7 @@ What should decide which customers come first?
 - **Notices words that are not in the data.** "UK" is stored as "United Kingdom". Plain SQL would
   answer 0. AskkDb corrects it, or says that nothing matched.
 - **Corrects its own mistakes,** but is never allowed to argue with a safety rule.
+- **Understands follow-ups.** After "revenue last month", ask "and the month before?".
 - **Turns wrong answers into tests.** A user reports one, a reviewer confirms it with the right query,
   and it becomes a test question. The agent never changes its own rules.
 - **Runs as a service,** with an API, users, scheduled questions, traces, metrics and alerts.
@@ -45,6 +46,7 @@ docker compose up -d --wait
 uv run askkdb db reset               # load the synthetic shop
 uv run askkdb ask "Who were our best 2 customers last month?"
 uv run askkdb ask "Delete refund number 5."
+uv run askkdb chat                   # then: What was our revenue last month? / And the month before?
 ```
 
 For real questions, set `ASKKDB_LLM_PROVIDER=gemini` and `GEMINI_API_KEY` in `.env`. With a
@@ -86,8 +88,8 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 
 | Measured | Result |
 |---|---|
-| Tests | 526, of which 248 use a real PostgreSQL |
-| Evaluation questions | 157: 80 development, 42 held out, 35 hard |
+| Tests | 568, of which 266 use a real PostgreSQL |
+| Evaluation questions | 171: 80 development, 42 held out, 35 hard, 14 follow-ups (not yet run on a real model) |
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |
 | Killing one copy under load | only the 10 or so questions it was answering |

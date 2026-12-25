@@ -18,7 +18,9 @@ from askkdb.agent.graph import Steps, build_graph
 from askkdb.agent.state import Outcome, Status
 from askkdb.approvals import ApprovalStore
 from askkdb.config import DbRole, Settings
+from askkdb.followup import MAX_EARLIER, Earlier, FollowUpError
 from askkdb.llm.base import LLMClient
+from askkdb.safety.policy import Kind
 from askkdb.safety.question import clean_question
 from askkdb.semantic.layer import load_definitions
 from askkdb.tracing import TraceStore
@@ -52,10 +54,35 @@ class Agent:
         steps = Steps(settings, llm, fallback, self.approvals, load_definitions(), now)
         self._graph = build_graph(steps).compile(checkpointer=checkpointer)
 
-    def ask(self, question: str, *, actor: str) -> Outcome:
-        run_id = uuid4().hex
-        state = {"question": clean_question(question), "actor": actor}
-        return self._advance(run_id, state)
+    def ask(self, question: str, *, actor: str, after: str | None = None) -> Outcome:
+        """Ask something new, or continue from an answered run."""
+        state: dict[str, Any] = {"question": clean_question(question), "actor": actor}
+        if after is not None:
+            state["earlier"] = self._earlier(after, actor).model_dump(mode="json")
+        return self._advance(uuid4().hex, state)
+
+    def _earlier(self, run_id: str, actor: str) -> Earlier:
+        values = self._graph.get_state(self._config(run_id)).values
+        # The same reply for "not yours" and "does not exist", so ids cannot be probed.
+        if values.get("actor") != actor:
+            raise UnknownRunError("There is no such run.")
+        if values.get("status") != Status.ANSWERED or values.get("kind") != Kind.READ:
+            raise FollowUpError("Only a question that was answered can be followed up.")
+        before = Earlier.model_validate(values["earlier"]) if values.get("earlier") else None
+        replies = [a["answer"] for a in values.get("answered", [])]
+        questions = [
+            *(before.questions if before else []),
+            "\n".join([values["question"], *replies]),
+        ]
+        return Earlier.model_validate(
+            {
+                "questions": questions[-MAX_EARLIER:],
+                "answered": [*(before.answered if before else []), *values.get("answered", [])],
+                "sql": values["draft"],
+                "params": values["params"],
+                "periods": values.get("periods", []),
+            }
+        )
 
     def answer(self, run_id: str, reply: str) -> Outcome:
         """Answer the question a run is waiting on."""

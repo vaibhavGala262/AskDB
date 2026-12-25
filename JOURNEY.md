@@ -671,3 +671,35 @@ development questions. The demo data is fixed. With live data the tests would ne
 
 **What is not measured yet.** This is tested with a scripted model. How much it improves real answers has
 not been measured.
+
+## v13: "And the month before?"
+
+**Problem.** People ask in steps. Every question started from nothing, so "and the month before?" had no
+meaning.
+
+**Solution.** A follow-up names the run it continues. The model gets the earlier questions, the last
+SQL and its values. It is told to keep what the new question does not change.
+
+**Why the SQL and not the earlier answer?** Results are never stored, and this keeps it that way. The SQL
+is also more exact: it says how "revenue" and "last month" were understood.
+
+**The trap.** The code already worked out phrases like "last month" from today's date. After a question
+about June, "the previous month" is May. The old code would have told the model that it is June, with
+full confidence. Now these phrases count back from the period that the last query really used. When
+the code cannot be sure, it says nothing and leaves it to the model. "The year before", after a
+question about June, could mean June of last year or all of it.
+
+**What did not have to change.** The SQL goes through the same policy, limits and approval as before. A
+conversation gives nobody new rights, and only the person who asked can continue a run.
+
+**A bug avoided.** A saved follow-up could be put on a schedule. Its dates come from an earlier question,
+so it would have reported May every month, for ever. It is refused with an explanation.
+
+**The prompt was left alone.** The context goes into the user message, and only for follow-ups. Changing
+the system prompt would have made all recorded replies useless.
+
+**Trade-offs.** Only the last five questions are kept. Periods given as dates, such as "in May 2026", are
+left to the model.
+
+**What is not measured yet.** The 14 questions pass with a perfect fake model, which shows that they are fair.
+How a real model does on them is not known.
