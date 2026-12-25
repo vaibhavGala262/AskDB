@@ -8,6 +8,7 @@ has a different answer for each reasonable meaning of "best".
 import random
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import lru_cache
 from importlib import resources
 from typing import Any
 
@@ -173,11 +174,12 @@ def _load_sql(name: str) -> bytes:
     return resources.files("askkdb.db.sql").joinpath(name).read_bytes()
 
 
-def reset_database(conninfo: str) -> dict[str, int]:
-    """Rebuild the demo schema and data in one transaction. Returns row counts."""
+@lru_cache(maxsize=1)
+def demo_data() -> dict[str, list[Row]]:
+    """Every table's rows, in an order that satisfies the foreign keys."""
     data = _Builder()
     data.build()
-    tables: dict[str, list[Row]] = {
+    return {
         "customers": data.customers,
         "products": data.products,
         "subscriptions": data.subscriptions,
@@ -185,6 +187,11 @@ def reset_database(conninfo: str) -> dict[str, int]:
         "order_items": data.items,
         "refunds": data.refunds,
     }
+
+
+def reset_database(conninfo: str) -> dict[str, int]:
+    """Rebuild the demo schema and data in one transaction. Returns row counts."""
+    tables = demo_data()
     with psycopg.connect(conninfo) as conn:
         if conn.info.dbname not in RESETTABLE_DATABASES:
             raise UnsafeResetError(f"refusing to reset database '{conn.info.dbname}'")

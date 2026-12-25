@@ -3,6 +3,7 @@
 from datetime import date
 from enum import StrEnum
 from functools import lru_cache
+from typing import Literal
 
 from psycopg.conninfo import make_conninfo
 from pydantic import Field, SecretStr
@@ -20,7 +21,11 @@ class DbRole(StrEnum):
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env", env_prefix="ASKKDB_", extra="ignore", populate_by_name=True
+        env_file=".env",
+        env_prefix="ASKKDB_",
+        extra="ignore",
+        populate_by_name=True,
+        env_ignore_empty=True,
     )
 
     db_host: str = "127.0.0.1"
@@ -36,6 +41,11 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr | None = Field(default=None, validation_alias="GEMINI_API_KEY")
     groq_api_key: SecretStr | None = Field(default=None, validation_alias="GROQ_API_KEY")
+
+    llm_provider: Literal["gemini", "groq"] = "gemini"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    groq_model: str = "openai/gpt-oss-120b"
+    llm_timeout_s: float = Field(default=30.0, gt=0)
 
     connect_timeout_s: int = Field(default=5, ge=1)
     statement_timeout_ms: int = Field(default=5_000, ge=1)
