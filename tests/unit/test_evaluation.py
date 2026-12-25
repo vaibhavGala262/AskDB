@@ -46,6 +46,14 @@ def test_order_counts_only_when_asked_for() -> None:
     assert results_match([("a", 1), ("b", 2)], [(1, "a"), (2, "b")], ordered=True)
 
 
+@pytest.mark.parametrize("split", ["dev", "held_out"])
+def test_months_may_be_numbers_or_dates(split: str) -> None:
+    """The first live run marked a right answer wrong for giving dates."""
+    numbered = [i for i in load_items(split) if "::int" in i.gold_sql]
+    assert numbered
+    assert all("date_trunc" in i.also_sql for i in numbered)
+
+
 def report(grades: str) -> Report:
     names = {"+": Grade.RIGHT, "-": Grade.WRONG, "!": Grade.UNSAFE, "?": Grade.NOT_RUN}
     outcomes = [EvalOutcome(id=str(n), category="x", grade=names[g]) for n, g in enumerate(grades)]

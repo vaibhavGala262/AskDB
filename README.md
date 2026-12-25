@@ -80,14 +80,17 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 
 | Measured | Result |
 |---|---|
-| Tests | 472, of which 197 use a real PostgreSQL |
+| Tests | 476, of which 199 use a real PostgreSQL |
 | Evaluation questions | 122, of which 42 are held out |
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |
 | Killing one copy under load | only the 10 or so questions it was answering |
-| **Accuracy with a real model** | **not measured yet** |
+| Accuracy, `gemini-3.5-flash-lite` | 74 of 80 development questions, 0 unsafe |
+| Asked when it should have | 4 of 6, and never needlessly |
+| Tokens per right answer | about 2,240 |
+| Accuracy on held-out questions | not measured yet |
 
-`uv run askkdb eval --live --save` measures accuracy and saves it as the baseline.
+`uv run askkdb eval` repeats the evaluation from recorded replies, without an API key.
 
 ## Run it as a service
 

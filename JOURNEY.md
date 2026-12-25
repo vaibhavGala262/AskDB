@@ -461,3 +461,33 @@ provider is the limit long before this code is.
 
 **Not done.** Cloud deployment and TLS. The accuracy with a real model is still unmeasured, and that
 matters more than anything left on this list.
+
+## v11.1: The first live results
+
+Everything up to here was built with a fake model. This was the first run with a real one,
+`gemini-3.5-flash-lite`: **74 of 80 right, 0 unsafe, 0 needless questions,** for about 2,240 tokens
+per right answer. Every reply was valid JSON at the first attempt, so with this model the repair
+ladder from v2 was not needed once.
+
+The six misses:
+
+| Mistake | Count | Example |
+|---|---|---|
+| Added a filter nobody asked for | 2 | "How many products cost more than 100?" counted only active ones |
+| Guessed instead of asking | 2 | "Which product is doing worst?" was read as lowest revenue |
+| Join counted orders twice | 1 | Share of orders with a refund. The trap from v5, in a new place |
+| Read the question differently | 1 | "More than one product" as units, not as different products |
+
+**What surprised me**
+
+- *Correction made SQL run, but not right.* Two queries were corrected after an error, and both
+  then gave a wrong answer. An error message fixes syntax, not reasoning.
+- *My evaluation was wrong too.* It rejected a right answer that gave months as dates. Checking
+  each miss by hand found that, a perfect fake model could not.
+- *A real outage came for free.* Gemini returned a 503 for high demand during the run. Those
+  questions were reported as not run, and the same command finished them later.
+- *I caused an outage as well.* Running the tests at the same time used up the write login's five
+  connections, and three answers were marked wrong. Database outages now count as not run.
+
+**Next.** A prompt rule against adding filters and one about joins that repeat rows. The held-out
+questions come after that, once.

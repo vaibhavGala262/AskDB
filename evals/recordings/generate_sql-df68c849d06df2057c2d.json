@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT AVG(EXTRACT(EPOCH FROM (cancelled_at - started_at)) / 86400) AS avg_duration_days FROM subscriptions WHERE status = 'cancelled'\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1895,
+    "output_tokens": 79
+  },
+  "latency_ms": 5899.388899997575
+}

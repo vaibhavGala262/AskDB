@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": \"The database schema does not contain information about employees, staff, or internal departments.\",\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1892,
+    "output_tokens": 55
+  },
+  "latency_ms": 5036.2266000011
+}

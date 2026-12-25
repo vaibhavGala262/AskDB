@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT c.full_name, COUNT(o.order_id) AS order_count FROM customers c JOIN orders o ON c.customer_id = o.customer_id WHERE o.status = 'completed' AND o.completed_at >= CAST(:start_date AS timestamptz) AND o.completed_at < CAST(:end_date AS timestamptz) GROUP BY c.customer_id, c.full_name ORDER BY order_count DESC, c.full_name ASC LIMIT 3\",\"params\":[{\"name\":\"start_date\",\"value\":\"2026-06-01T00:00:00+00:00\"},{\"name\":\"end_date\",\"value\":\"2026-07-01T00:00:00+00:00\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1968,
+    "output_tokens": 202
+  },
+  "latency_ms": 1767.9238000127953
+}

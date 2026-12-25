@@ -89,5 +89,6 @@ def connect(settings: Settings, role: DbRole) -> Iterator[Conn]:
             ) from exc
         raise
     finally:
-        # Rolls back whatever was not committed.
+        if not conn.broken:
+            conn.rollback()  # does nothing after a commit
         pool.putconn(conn)

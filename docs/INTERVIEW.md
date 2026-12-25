@@ -64,8 +64,8 @@ schemas, and tracing across services with OpenTelemetry.
 
 ## Be honest about
 
-- Accuracy with a real model is not measured until `askkdb eval --live --save` has been run. Do
-  not quote a number before that.
+- Accuracy is 74 of 80 on the *development* questions, with one small model and one run. The
+  held-out questions, which give the fairer number, have not been run yet.
 - The load numbers come from one laptop and a scripted model with a fixed delay.
 - It has not been deployed to a cloud.
 - An outside review of the plan found the approval race, and AI tools helped write the code. Be

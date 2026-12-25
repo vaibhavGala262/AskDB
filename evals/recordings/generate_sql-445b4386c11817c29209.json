@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT DISTINCT ON (category) category, name, unit_price AS price FROM products ORDER BY category, unit_price DESC\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1901,
+    "output_tokens": 65
+  },
+  "latency_ms": 4815.006599994376
+}

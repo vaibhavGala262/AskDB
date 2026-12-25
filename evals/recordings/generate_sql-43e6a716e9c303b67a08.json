@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT COUNT(*) FROM (SELECT order_id FROM order_items GROUP BY order_id HAVING SUM(quantity) > 1) AS multi_item_orders JOIN orders USING (order_id) WHERE orders.status = 'completed'\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1893,
+    "output_tokens": 76
+  },
+  "latency_ms": 1752.431400003843
+}

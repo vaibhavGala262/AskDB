@@ -2,6 +2,16 @@
 
 Each version is a git tag.
 
+## v11.1 - First live results
+
+**Added**
+- Recorded Gemini replies and a baseline for the 80 development questions: 74 right, 0 unsafe.
+  The CI gate is now active.
+
+**Fixed**
+- Months given as dates instead of numbers are accepted as right.
+- A database outage during an evaluation counts as "not run", not as a wrong answer.
+
 ## v11 - Operations
 
 **Added**

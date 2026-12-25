@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM products WHERE unit_price > :threshold AND is_active = true\",\n  \"params\": [\n    {\n      \"name\": \"threshold\",\n      \"value\": 100\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1894,
+    "output_tokens": 84
+  },
+  "latency_ms": 1999.1348999901675
+}

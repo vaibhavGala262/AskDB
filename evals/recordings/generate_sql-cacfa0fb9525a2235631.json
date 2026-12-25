@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT SUM(amount) AS total_refunded FROM refunds WHERE refunded_at >= CAST(:start_date AS timestamptz) AND refunded_at < CAST(:end_date AS timestamptz);\",\n  \"params\": [\n    {\n      \"name\": \"start_date\",\n      \"value\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"end_date\",\n      \"value\": \"2026-06-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1900,
+    "output_tokens": 175
+  },
+  "latency_ms": 6706.26170001924
+}

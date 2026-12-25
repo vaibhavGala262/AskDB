@@ -141,6 +141,8 @@
   question: "How many subscriptions were cancelled in each month of 2026?"
   gold_sql: >-
     SELECT extract(month FROM cancelled_at)::int, count(*) FROM subscriptions WHERE cancelled_at >= '2026-01-01' GROUP BY 1
+  also_sql: >-
+    SELECT date_trunc('month', cancelled_at), count(*) FROM subscriptions WHERE cancelled_at >= '2026-01-01' GROUP BY 1
 - id: held-complex-11
   category: complex
   question: "How many customers placed their first order in 2026?"
@@ -176,6 +178,8 @@
   question: "Gross revenue by month for the second quarter of 2026?"
   gold_sql: >-
     SELECT extract(month FROM completed_at)::int, sum(total_amount) FROM orders WHERE completed_at >= '2026-04-01' AND completed_at < '2026-07-01' GROUP BY 1
+  also_sql: >-
+    SELECT date_trunc('month', completed_at), sum(total_amount) FROM orders WHERE completed_at >= '2026-04-01' AND completed_at < '2026-07-01' GROUP BY 1
 - id: held-business-14
   category: business
   question: "What were net sales to customers in the United Kingdom this year?"

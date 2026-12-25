@@ -3,7 +3,7 @@ import re
 import pytest
 
 from askkdb.config import DbRole, Settings
-from askkdb.db.connection import connect
+from askkdb.db.connection import DatabaseUnavailableError, connect
 from askkdb.db.executor import run_query
 from askkdb.evaluation import EvalItem, Grade, evaluate, load_items
 from askkdb.llm.base import LLMRequest, LLMResponse, LLMUnavailableError
@@ -76,10 +76,18 @@ def test_every_answer_is_unique_and_not_empty(seeded: Settings, split: str) -> N
                 assert run(f"{head}, 1 ASC{tail}") == run(f"{head}, 1 DESC{tail}"), item.id
 
 
-def test_an_outage_is_not_scored_as_wrong(seeded: Settings) -> None:
+def test_the_other_form_of_an_answer_is_accepted(seeded: Settings) -> None:
+    items = [i for split in ITEMS.values() for i in split if i.also_sql]
+    script = [proposal(i.also_sql) for i in items]
+    results = evaluate(items, make_agent(seeded, script), seeded)
+    assert {r.grade for r in results} == {Grade.RIGHT}
+
+
+@pytest.mark.parametrize("error", [LLMUnavailableError("down"), DatabaseUnavailableError("down")])
+def test_an_outage_is_not_scored_as_wrong(seeded: Settings, error: Exception) -> None:
     items = ITEMS["dev"][:8]
     # Five failures, then no more calls: a sixth would exhaust the script.
-    agent = make_agent(seeded, [LLMUnavailableError("down")] * 5)
+    agent = make_agent(seeded, [error] * 5)
     assert {r.grade for r in evaluate(items, agent, seeded)} == {Grade.NOT_RUN}
 
 

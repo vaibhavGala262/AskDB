@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT p.product_id, p.name, p.category, COALESCE(SUM(oi.quantity), 0) AS total_units_sold, COALESCE(SUM(oi.quantity * oi.unit_price), 0.00) AS total_revenue FROM products p LEFT JOIN order_items oi ON p.product_id = oi.product_id LEFT JOIN orders o ON oi.order_id = o.order_id AND o.status = 'completed' GROUP BY p.product_id, p.name, p.category ORDER BY total_revenue ASC, total_units_sold ASC LIMIT 1\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1889,
+    "output_tokens": 165
+  },
+  "latency_ms": 5843.845499999588
+}

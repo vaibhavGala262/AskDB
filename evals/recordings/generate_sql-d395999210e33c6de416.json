@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT c.country, COUNT(o.order_id) AS completed_orders_count FROM orders o JOIN customers c ON o.customer_id = c.customer_id WHERE o.status = 'completed' GROUP BY c.country ORDER BY completed_orders_count DESC\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1894,
+    "output_tokens": 98
+  },
+  "latency_ms": 1266.8498999846634
+}

@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT full_name FROM customers ORDER BY created_at DESC LIMIT 5\",\"params\":[],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1903,
+    "output_tokens": 37
+  },
+  "latency_ms": 1357.659400004195
+}

@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT category, COUNT(*) AS product_count FROM products GROUP BY category ORDER BY product_count DESC\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1893,
+    "output_tokens": 60
+  },
+  "latency_ms": 2273.4551999892574
+}

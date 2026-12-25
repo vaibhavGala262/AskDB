@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT name FROM products ORDER BY unit_price DESC LIMIT 3\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 1895,
+    "output_tokens": 53
+  },
+  "latency_ms": 2186.0156999900937
+}
