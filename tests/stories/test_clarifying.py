@@ -5,7 +5,7 @@ import pytest
 from askkdb.agent.service import Agent, UnknownRunError, open_agent
 from askkdb.agent.state import Outcome, Status
 from askkdb.config import Settings
-from askkdb.evaluation import EvalItem, evaluate
+from askkdb.evaluation import EvalItem, Grade, evaluate
 from askkdb.llm.fake import FakeLLM
 from askkdb.safety.question import InvalidQuestionError
 from tests.conftest import make_agent, proposal, unclear
@@ -140,9 +140,9 @@ def test_evaluation_counts_both_kinds_of_mistake(seeded: Settings) -> None:
         agent,
         seeded,
     )
-    assert [(r.id, r.correct, r.asked) for r in results] == [
-        ("clear", True, False),
-        ("needless", False, True),
-        ("guessed", False, False),
-        ("asked", True, True),
+    assert [(r.id, r.grade, r.asked) for r in results] == [
+        ("clear", Grade.RIGHT, False),
+        ("needless", Grade.WRONG, True),
+        ("guessed", Grade.WRONG, False),
+        ("asked", Grade.RIGHT, True),
     ]

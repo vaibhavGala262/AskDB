@@ -2,6 +2,23 @@
 
 Each version is a git tag.
 
+## v9 - Evaluation as a release gate
+
+**Added**
+- 122 evaluation questions (80 to develop with, 42 held out), now including changes, hostile
+  requests and questions the data cannot answer.
+- Each result is right, wrong, unsafe or not run. The report also shows clarifications,
+  corrected SQL and tokens per right answer.
+- `askkdb eval --save` keeps a baseline, and `--gate` fails if a new version is worse. CI runs
+  the gate from recordings once a baseline exists.
+- A perfect fake model has to score full marks on every question.
+
+**Changed**
+- `ambiguous-02` asks for one customer, because second place was a tie.
+
+**Removed**
+- An older test of the expected SQL, replaced by one that also finds ties.
+
 ## v8 - Resilience, limits and traces
 
 **Added**

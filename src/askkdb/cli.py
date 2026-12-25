@@ -25,7 +25,7 @@ from askkdb.config import DbRole, get_settings
 from askkdb.db.executor import QueryResult
 from askkdb.db.seed import reset_database
 from askkdb.errors import USER_FACING
-from askkdb.evaluation import EVAL_DIR, evaluate, load_items
+from askkdb.evaluation import EVAL_DIR, Grade, Report, baseline_path, evaluate, load_items
 from askkdb.llm.factory import LazyClient, build_models, model_name, other_provider
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
 from askkdb.llm.usage import read_usage
@@ -212,8 +212,14 @@ def run_eval(
     split: Annotated[str, typer.Option(help="dev or held_out")] = "dev",
     live: Annotated[bool, typer.Option(help="Call the real model for missing recordings.")] = False,
     delay: Annotated[float, typer.Option(help="Seconds between questions, for rate limits.")] = 0,
+    gate: Annotated[bool, typer.Option(help="Fail if worse than the saved baseline.")] = False,
+    save: Annotated[bool, typer.Option(help="Save this result as the new baseline.")] = False,
 ) -> None:
-    """Score the agent against questions with known answers."""
+    """Score the agent against questions with known answers.
+
+    With --live, answers are recorded as they arrive. If a daily limit stops the run, the
+    same command continues tomorrow from where it stopped.
+    """
     settings = get_settings()
     prepare_control_database(settings)
     with _friendly_errors():
@@ -225,27 +231,37 @@ def run_eval(
         )
         agent = Agent(settings, llm, InMemorySaver())
         outcomes = evaluate(load_items(split), agent, settings, delay_s=delay)
-    table = Table("id", "ok", "tokens", "detail")
-    for o in outcomes:
+    report = Report(model=llm.name, split=split, outcomes=outcomes)
+    if split == "dev":
         # Failures on held-out questions stay hidden, so nobody tunes against them.
-        detail = o.detail if split == "dev" else ""
-        table.add_row(o.id, "yes" if o.correct else "[red]no[/red]", str(o.tokens), escape(detail))
-    console.print(table)
-    correct = sum(o.correct for o in outcomes)
-    console.print(
-        f"{correct}/{len(outcomes)} correct, {sum(o.tokens for o in outcomes)} tokens, "
-        f"{llm.live_calls} live calls, model {llm.name}"
-    )
-    clear = [o for o in outcomes if not o.ambiguous]
-    ambiguous = [o for o in outcomes if o.ambiguous]
-    console.print(
-        f"Asked needlessly: {sum(o.asked for o in clear)}/{len(clear)}. "
-        f"Guessed when unclear: {sum(not o.asked for o in ambiguous)}/{len(ambiguous)}"
-    )
-    repaired = [o for o in outcomes if o.repairs]
-    console.print(f"SQL corrected: {len(repaired)}, then right: {sum(o.correct for o in repaired)}")
+        table = Table("id", "result", "detail")
+        for o in outcomes:
+            if o.grade is not Grade.RIGHT:
+                table.add_row(o.id, o.grade, escape(o.detail))
+        console.print(table)
+    for name, (right, total) in report.by_category().items():
+        console.print(f"{name:<12}{right:>3}/{total}", highlight=False)
+    console.print(f"{report.model}, {split} questions, {llm.live_calls} live calls")
+    for name, value in report.summary().items():
+        console.print(f"  {name}: {value}", highlight=False)
     rungs = Counter(o.parse for o in outcomes if o.parse)
-    console.print("Replies: " + ", ".join(f"{n} {rung}" for rung, n in rungs.most_common()))
+    if rungs:
+        console.print("  replies: " + ", ".join(f"{n} {rung}" for rung, n in rungs.most_common()))
+
+    path = baseline_path(report.model, split)
+    saved = path.read_text("utf-8") if path.exists() else None
+    problems = report.problems_against(Report.model_validate_json(saved) if saved else None)
+    if gate or save:
+        for problem in problems:
+            console.print(f"[red]{problem}[/red]")
+    if save and report.scored == len(outcomes):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(report.model_dump_json(indent=1) + "\n", "utf-8", newline="\n")
+        console.print(f"Saved as the baseline: {path}")
+    elif save:
+        console.print("[red]Not saved: a baseline has to cover every question.[/red]")
+    if gate and problems:
+        raise typer.Exit(1)
 
 
 @db_app.command("reset")

@@ -4,7 +4,6 @@ from pathlib import Path
 
 import psycopg
 import pytest
-import yaml
 
 from askkdb.config import DbRole, Settings
 from askkdb.db.seed import UnsafeResetError, reset_database
@@ -12,9 +11,6 @@ from askkdb.db.seed import UnsafeResetError, reset_database
 pytestmark = pytest.mark.integration
 
 EVALS = Path(__file__).parents[2] / "evals"
-QUESTIONS = [
-    q for f in ("dev.yaml", "held_out.yaml") for q in yaml.safe_load((EVALS / f).read_text("utf-8"))
-]
 JUNE = "completed_at >= '2026-06-01T00:00Z' AND completed_at < '2026-07-01T00:00Z'"
 
 
@@ -57,18 +53,6 @@ def test_best_customer_depends_on_what_best_means(seeded: Settings) -> None:
               GROUP BY 1 ORDER BY count(*) DESC LIMIT 1"""
     winners = [query(seeded, q)[0][0] for q in (gross, count, net, subs)]
     assert winners == [1, 2, 3, 4]
-
-
-@pytest.mark.parametrize("item", QUESTIONS, ids=lambda q: q["id"])
-def test_gold_sql_runs_and_has_an_answer(seeded: Settings, item: dict[str, str]) -> None:
-    rows = query(seeded, item["gold_sql"])
-    assert rows
-    assert rows[0][0] is not None
-
-
-def test_question_ids_are_unique() -> None:
-    ids = [q["id"] for q in QUESTIONS]
-    assert len(ids) == len(set(ids))
 
 
 @pytest.mark.parametrize("role", [DbRole.READER, DbRole.WRITER])

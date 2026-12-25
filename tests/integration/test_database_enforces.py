@@ -69,7 +69,7 @@ def test_policy_accepts_real_questions_and_keeps_their_meaning(
 ) -> None:
     with connect(seeded, DbRole.READER) as conn:
         tables = read_schema(conn)
-        for item in load_items(split):
+        for item in filter(lambda i: i.gold_sql, load_items(split)):
             original = run_query(conn, item.gold_sql, None, seeded, max_rows=10_000)
             checked = run_query(
                 conn, review(item.gold_sql, tables).sql, None, seeded, max_rows=10_000

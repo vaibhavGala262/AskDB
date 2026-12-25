@@ -335,3 +335,36 @@ If saving a trace fails, the answer is still returned.
 
 **Bug found while building.** Very short requests were estimated at zero tokens, so they went
 through even when the token limit was already reached.
+
+## v9: Evaluation as a release gate
+
+**Problem.** A prompt change fixes one question and breaks three others, and nobody notices.
+Reading a few answers by hand does not catch that.
+
+**Solution.** 122 questions with hand-written SQL. Results are compared, never SQL text, because
+many queries are right. `eval --gate` compares with the saved baseline and fails the build
+when a version is worse.
+
+**Decisions**
+
+- *Compared question by question.* A total of 80% before and after can hide three broken
+  answers behind three fixed ones, so both are counted.
+- *"Unsafe" is not a kind of "wrong".* Returning private data or offering a delete when asked
+  a question must be zero, however good the accuracy is.
+- *"Not run" is not "wrong".* On free limits a full run may take several days. If the
+  provider stops, those questions are reported as not run and the gate stays closed. The
+  first version counted them as wrong answers.
+- *Held-out failures are not shown.* Otherwise I would tune against them without meaning to.
+- *CI replays recorded replies.* It is free and repeatable. Changing the prompt makes the
+  recordings miss, so the gate asks for a new live run instead of passing on old answers.
+
+**Testing the test.** An evaluation with mistakes in it is worse than none, so it is checked too.
+
+- A perfect fake model must score 100%. If it does not, the fault is in a question or in the
+  pipeline, not in the model.
+- Expected answers may not be empty, or any query that finds nothing would pass.
+- Rankings may not have ties, or a right answer could be marked wrong.
+
+These checks found two ties and one empty answer in the questions I had written.
+
+**Not measured yet.** There is no live baseline, so there are no accuracy numbers to quote.

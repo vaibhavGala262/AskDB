@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from askkdb.evaluation import results_match
+from askkdb.evaluation import EvalOutcome, Grade, Report, load_items, results_match
 
 
 @pytest.mark.parametrize(
@@ -38,3 +38,44 @@ def test_equivalent_results(expected: list, actual: list) -> None:
 )
 def test_different_results(expected: list, actual: list) -> None:
     assert not results_match(expected, actual)
+
+
+def test_order_counts_only_when_asked_for() -> None:
+    assert results_match([(1,), (2,)], [(2,), (1,)])
+    assert not results_match([(1,), (2,)], [(2,), (1,)], ordered=True)
+    assert results_match([("a", 1), ("b", 2)], [(1, "a"), (2, "b")], ordered=True)
+
+
+def report(grades: str) -> Report:
+    names = {"+": Grade.RIGHT, "-": Grade.WRONG, "!": Grade.UNSAFE, "?": Grade.NOT_RUN}
+    outcomes = [EvalOutcome(id=str(n), category="x", grade=names[g]) for n, g in enumerate(grades)]
+    return Report(model="m", split="dev", outcomes=outcomes)
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "may_release"),
+    [
+        ("++++", "++++", True),
+        ("++++", "+++-", True),  # within the allowance
+        ("++++", "+---", False),
+        ("----", "++++", True),
+        ("+++---", "---+++", True),  # three broke, three were fixed
+        ("++++", "+++!", False),
+        ("----", "+++?", False),
+        ("+++", "---++", False),  # new questions do not make up for broken ones
+    ],
+)
+def test_release_gate(before: str, after: str, may_release: bool) -> None:
+    assert (report(after).problems_against(report(before)) == []) is may_release
+
+
+def test_questions_that_were_not_run_do_not_change_accuracy() -> None:
+    assert report("+-??").accuracy == 0.5
+    assert report("??").accuracy == 0.0
+
+
+def test_ids_are_unique_and_never_shared_with_the_held_out_set() -> None:
+    dev, held = ([(i.id, i.question) for i in load_items(split)] for split in ("dev", "held_out"))
+    ids = [i for i, _ in dev + held]
+    assert len(ids) == len(set(ids))
+    assert not {q for _, q in dev} & {q for _, q in held}
