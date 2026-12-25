@@ -92,3 +92,46 @@ with new dates.
 
 - With a trailing comma in the outer object, extraction found a valid *inner* object
   and returned that. It now requires an expected field name.
+
+## v3: Policy engine and limits
+
+**Problem.** In v1 a generated `DELETE` simply ran. So did `SELECT 1; DROP TABLE refunds`.
+A triple cross join returned a single row while trying to visit 65 billion combinations,
+so a row limit never noticed it.
+
+**Why it matters.** The model will eventually produce a destructive statement, by mistake
+or because a question steered it there. An instruction in the prompt is a request, not a
+control.
+
+**Solution: the model proposes, the application authorises, PostgreSQL enforces.**
+
+1. *Policy engine.* Parse the SQL and allow only listed statements, tables and functions.
+   Anything unknown is refused.
+2. *Database permissions.* A read-only login that cannot write even with the policy engine
+   switched off. `tests/integration/test_database_enforces.py` proves that by skipping the
+   application checks.
+3. *Limits.* Planner cost before running; time, rows, bytes and temporary files during.
+
+**Decisions**
+
+- *Look inside, not at the first word.* `WITH gone AS (DELETE ...) SELECT ...` parses as a
+  `SELECT`. Checking only the statement type would have let it through.
+- *Run what was checked.* The SQL is regenerated from the checked tree. If our parser and
+  PostgreSQL ever read an odd string differently, the odd string never reaches PostgreSQL.
+  All 20 gold queries return the same results after regeneration.
+- *Grants are the only list of private columns.* The app reads them from the database, so
+  the two cannot disagree.
+- *No filter for "malicious" questions.* Those are easy to bypass and give false comfort.
+  A hostile question can still only produce SQL the policy allows.
+- *`EXPLAIN`, never `EXPLAIN ANALYZE`,* because the second one runs the statement.
+
+**Trade-offs.** An allowlist refuses some harmless SQL. Planner cost is an estimate: the
+demo questions cost under 500 units and the cross join 982 million, so a limit of 100,000
+separates them easily here, but a real database needs its own number.
+
+**Bugs found while building**
+
+- v1's row cap did not protect memory. The driver fetched every row, then kept 200. A
+  server-side cursor fixed it.
+- v1 held a database connection open during the model call, which would have exhausted
+  the pool under load.

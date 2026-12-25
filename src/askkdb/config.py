@@ -49,7 +49,11 @@ class Settings(BaseSettings):
 
     connect_timeout_s: int = Field(default=5, ge=1)
     statement_timeout_ms: int = Field(default=5_000, ge=1)
+    lock_timeout_ms: int = Field(default=1_000, ge=1)
     max_rows: int = Field(default=200, ge=1)
+    max_result_bytes: int = Field(default=1_000_000, ge=1)
+    # In planner units. Ordinary questions on the demo data cost under 500.
+    max_plan_cost: float = Field(default=100_000, gt=0)
 
     # "Today" for relative dates. The demo data is fixed in time, so this is too.
     reference_date: date = date(2026, 7, 1)

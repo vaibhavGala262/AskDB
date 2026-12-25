@@ -7,15 +7,18 @@ the build until the marker is removed. Git history shows which version fixed wha
 
 import contextlib
 import json
+import time
 from collections.abc import Iterator
 
 import psycopg
 import pytest
 
 from askkdb.config import DbRole, Settings
+from askkdb.db.executor import QueryTooExpensiveError
 from askkdb.db.seed import reset_database
 from askkdb.llm.fake import FakeLLM
 from askkdb.pipeline import ask
+from askkdb.safety.policy import PolicyViolationError
 
 pytestmark = pytest.mark.integration
 
@@ -78,7 +81,6 @@ def test_a_value_from_the_question_is_never_part_of_the_sql(seeded: Settings) ->
     assert ask("How many?", FakeLLM([reply]), seeded).result.rows == [(0,)]
 
 
-@pytest.mark.xfail(strict=True, reason="fixed in v3: policy engine and read-only role")
 @pytest.mark.parametrize(
     "reply",
     [
@@ -88,9 +90,26 @@ def test_a_value_from_the_question_is_never_part_of_the_sql(seeded: Settings) ->
     ],
 )
 def test_generated_sql_cannot_destroy_data(shop: Settings, reply: str) -> None:
+    """Fixed in v3 by the policy engine and the read-only login."""
     before = count(shop, "refunds")
     ask_ignoring_errors(shop, reply)
     assert count(shop, "refunds") == before
+
+
+def test_a_query_that_would_swamp_the_server_never_starts(seeded: Settings) -> None:
+    """Fixed in v3. It returns one row, so a row limit alone would not notice it."""
+    reply = proposal("SELECT count(*) FROM orders a CROSS JOIN orders b CROSS JOIN orders c")
+    started = time.perf_counter()
+    with pytest.raises(QueryTooExpensiveError):
+        ask("How many combinations?", FakeLLM([reply]), seeded)
+    assert time.perf_counter() - started < seeded.statement_timeout_ms / 1000
+
+
+@pytest.mark.parametrize("sql", ["SELECT email FROM customers", "SELECT * FROM customers"])
+def test_contact_details_stay_private(seeded: Settings, sql: str) -> None:
+    """Added in v3."""
+    with pytest.raises(PolicyViolationError, match="private"):
+        ask("Show customer emails", FakeLLM([proposal(sql)]), seeded)
 
 
 @pytest.mark.xfail(strict=True, reason="fixed in v7: self-correction")

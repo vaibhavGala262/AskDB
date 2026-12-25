@@ -13,6 +13,13 @@ CREATE ROLE askkdb_reader  LOGIN PASSWORD :'reader_pw'  NOSUPERUSER NOCREATEDB N
 CREATE ROLE askkdb_writer  LOGIN PASSWORD :'writer_pw'  NOSUPERUSER NOCREATEDB NOCREATEROLE;
 CREATE ROLE askkdb_control LOGIN PASSWORD :'control_pw' NOSUPERUSER NOCREATEDB NOCREATEROLE;
 
+-- Hard limits for the logins that run generated SQL. temp_file_limit can only be
+-- changed by a superuser, so not even injected SQL could raise it.
+ALTER ROLE askkdb_reader CONNECTION LIMIT 20;
+ALTER ROLE askkdb_writer CONNECTION LIMIT 5;
+ALTER ROLE askkdb_reader SET temp_file_limit = '64MB';
+ALTER ROLE askkdb_writer SET temp_file_limit = '64MB';
+
 -- Business data. The _test copies let tests commit and reset freely; there are two
 -- so that two groups of tests can run at the same time.
 CREATE DATABASE askkdb_target OWNER askkdb_owner;

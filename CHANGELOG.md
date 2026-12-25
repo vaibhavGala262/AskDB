@@ -2,6 +2,23 @@
 
 Each version is a git tag.
 
+## v3 - Policy engine and limits
+
+**Added**
+- Policy engine: allowlists for statements, tables and functions, based on the syntax tree.
+- Private columns (`customers.email`, `customers.phone`), enforced by database grants.
+- Planner cost limit, result size limit, lock timeout, temporary file and connection limits.
+- Question length and control character checks.
+
+**Changed**
+- Queries run as the read-only login. The checked, regenerated SQL is what runs.
+- Results are read through a server-side cursor, so the row cap also bounds memory.
+- Recreate the container with `docker compose down -v` when upgrading from v2.
+
+**Removed**
+- Any use of the owner login outside `askkdb db reset`.
+- Data changes, until v4 adds approval.
+
 ## v2 - Reliable structured output
 
 **Added**

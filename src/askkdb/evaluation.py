@@ -14,9 +14,9 @@ from pydantic import BaseModel
 
 from askkdb.config import DbRole, Settings
 from askkdb.db.connection import connect
-from askkdb.db.executor import QueryError, execute
-from askkdb.llm.base import LLMError
-from askkdb.pipeline import Answer, UnanswerableError
+from askkdb.db.executor import run_query
+from askkdb.errors import USER_FACING
+from askkdb.pipeline import Answer
 
 EVAL_DIR = Path("evals")
 Rows = Sequence[tuple[Any, ...]]
@@ -95,11 +95,11 @@ def evaluate(
         if index and delay_s:
             time.sleep(delay_s)
         with connect(settings, DbRole.READER) as conn:
-            gold = execute(conn, item.gold_sql, max_rows=10_000)
+            gold = run_query(conn, item.gold_sql, None, settings, max_rows=10_000)
         outcome = EvalOutcome(id=item.id, category=item.category, correct=False)
         try:
             got = answer(item.question)
-        except (QueryError, LLMError, UnanswerableError) as exc:
+        except USER_FACING as exc:
             outcome.detail = f"{type(exc).__name__}: {exc}"
         else:
             outcome.correct = results_match(gold.rows, got.result.rows)

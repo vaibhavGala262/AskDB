@@ -10,13 +10,12 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 from askkdb.config import DbRole, get_settings
-from askkdb.db.executor import QueryError, QueryResult
+from askkdb.db.executor import QueryResult
 from askkdb.db.seed import reset_database
+from askkdb.errors import USER_FACING
 from askkdb.evaluation import EVAL_DIR, evaluate, load_items
-from askkdb.llm.base import LLMError
 from askkdb.llm.factory import build_client, build_fallback, model_name
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
-from askkdb.pipeline import UnanswerableError
 from askkdb.pipeline import ask as run_pipeline
 
 app = typer.Typer(no_args_is_help=True, help="Ask a database questions in plain English.")
@@ -26,15 +25,12 @@ console = Console()
 
 
 def _print_result(result: QueryResult) -> None:
-    if not result.columns:
-        console.print(f"{result.affected_rows} rows affected")
-        return
     table = Table(*map(escape, result.columns))
     for row in result.rows:
         table.add_row(*("NULL" if value is None else escape(str(value)) for value in row))
     console.print(table)
     if result.truncated:
-        console.print(f"[yellow]Showing the first {len(result.rows)} rows only.[/yellow]")
+        console.print(f"[yellow]Only the first {len(result.rows)} rows are shown.[/yellow]")
 
 
 @app.command()
@@ -45,7 +41,7 @@ def ask(question: str) -> None:
         answer = run_pipeline(
             question, build_client(settings), settings, fallback=build_fallback(settings)
         )
-    except (LLMError, QueryError, UnanswerableError) as exc:
+    except USER_FACING as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
     console.print(Syntax(answer.sql, "sql", word_wrap=True))

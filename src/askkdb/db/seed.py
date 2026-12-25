@@ -189,20 +189,32 @@ def demo_data() -> dict[str, list[Row]]:
     }
 
 
+@lru_cache(maxsize=1)
+def _copy_payloads() -> dict[str, bytes]:
+    """The rows in COPY text format. Sending one block beats sending row by row."""
+    return {
+        table: "".join(
+            "\t".join("\\N" if value is None else str(value) for value in row) + "\n"
+            for row in rows
+        ).encode()
+        for table, rows in demo_data().items()
+    }
+
+
 def reset_database(conninfo: str) -> dict[str, int]:
     """Rebuild the demo schema and data in one transaction. Returns row counts."""
-    tables = demo_data()
+    payloads = _copy_payloads()
     with psycopg.connect(conninfo) as conn:
         if conn.info.dbname not in RESETTABLE_DATABASES:
             raise UnsafeResetError(f"refusing to reset database '{conn.info.dbname}'")
         conn.execute(_load_sql("schema.sql"))
-        for table, rows in tables.items():
+        for table, payload in payloads.items():
             copy = sql.SQL("COPY shop.{} FROM STDIN").format(sql.Identifier(table))
             with conn.cursor().copy(copy) as writer:
-                for row in rows:
-                    writer.write_row(row)
+                writer.write(payload)
         conn.execute(_load_sql("grants.sql"))
     # Fresh statistics, so later query-cost checks are not based on empty tables.
     with psycopg.connect(conninfo, autocommit=True) as conn:
-        conn.execute("ANALYZE")
-    return {table: len(rows) for table, rows in tables.items()}
+        names = sql.SQL(", ").join(sql.Identifier("shop", table) for table in payloads)
+        conn.execute(sql.SQL("ANALYZE {}").format(names))
+    return {table: len(rows) for table, rows in demo_data().items()}

@@ -31,6 +31,8 @@ class Table:
     primary_key: tuple[str, ...]
     foreign_keys: tuple[ForeignKey, ...] = ()
     checks: tuple[str, ...] = field(default=())
+    # Columns the current login may not read. Never shown to the model.
+    private_columns: tuple[str, ...] = ()
 
     def render(self) -> str:
         """Compact text for a prompt: cheaper than DDL, with the same facts."""
@@ -53,7 +55,8 @@ class Table:
 
 _COLUMNS = """
 SELECT c.relname, obj_description(c.oid, 'pg_class'), a.attname,
-       format_type(a.atttypid, a.atttypmod), NOT a.attnotnull, col_description(c.oid, a.attnum)
+       format_type(a.atttypid, a.atttypmod), NOT a.attnotnull, col_description(c.oid, a.attnum),
+       has_column_privilege(c.oid, a.attnum, 'SELECT')
 FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
 WHERE c.relnamespace = %s::regnamespace AND c.relkind = 'r' AND a.attnum > 0 AND NOT a.attisdropped
 ORDER BY c.relname, a.attnum
@@ -77,9 +80,13 @@ ORDER BY c.relname, k.conname
 def read_schema(conn: psycopg.Connection[Any]) -> dict[str, Table]:
     columns: dict[str, list[Column]] = {}
     comments: dict[str, str | None] = {}
-    for table, comment, name, type_, nullable, col_comment in conn.execute(_COLUMNS, [SCHEMA]):
+    private: dict[str, list[str]] = {}
+    for table, comment, name, type_, nullable, note, readable in conn.execute(_COLUMNS, [SCHEMA]):
         comments[table] = comment
-        columns.setdefault(table, []).append(Column(name, type_, nullable, col_comment))
+        if readable:
+            columns.setdefault(table, []).append(Column(name, type_, nullable, note))
+        else:
+            private.setdefault(table, []).append(name)
 
     keys: dict[str, tuple[str, ...]] = {}
     foreign: dict[str, list[ForeignKey]] = {}
@@ -100,6 +107,7 @@ def read_schema(conn: psycopg.Connection[Any]) -> dict[str, Table]:
             primary_key=keys.get(name, ()),
             foreign_keys=tuple(foreign.get(name, ())),
             checks=tuple(checks.get(name, ())),
+            private_columns=tuple(private.get(name, ())),
         )
         for name, cols in columns.items()
     }
