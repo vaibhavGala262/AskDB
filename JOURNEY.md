@@ -301,3 +301,37 @@ protection does not depend on the model behaving.
 **Trade-off.** Each correction is another model call. The run budget caps all loops together.
 
 **Not measured yet.** How often a correction leads to the right answer with a live model.
+
+## v8: Resilience, limits and traces
+
+**Problem.** Free model tiers allow a few requests a minute and sometimes fail. One 429 ended
+the run. And when an answer looked wrong, nothing recorded how the agent had reached it.
+
+**Solution**
+
+- *Pace first.* Waiting for a free slot is better than being refused.
+- *Retry short faults,* with delays that grow and are partly random. If the provider says when
+  to come back, that time is used.
+- *Change provider* when the wait is too long or the provider is down.
+- *Circuit breaker.* After three failures in a row a provider is skipped for 30 seconds, so
+  each user does not have to wait for the same timeout.
+- *One waiting allowance,* 20 seconds per call, shared by all of the above. Without it,
+  retries multiplied by providers become minutes.
+
+**Decisions**
+
+- *A rejected request is never retried or sent to the other provider.* It would fail again.
+- *A 429 is not an outage.* It sets a time to come back but does not count as a failure.
+- *The daily limit is in PostgreSQL, the pacing is in memory.* Each CLI command is a new
+  process, so a daily counter in memory would always be zero. Pacing covers one process for
+  now, which stops being enough with two API replicas (v11).
+- *The daily limit is checked without a lock.* Calls running together can overshoot slightly.
+  Holding a lock during a model call would be worse.
+
+**Traces.** Each run records its steps, timings, tokens, prompt version, schema version and
+the SQL with every value removed. v2 split values from SQL to avoid injection, and that split
+now pays off again here. A trace can be shared with a colleague; the run it points to cannot.
+If saving a trace fails, the answer is still returned.
+
+**Bug found while building.** Very short requests were estimated at zero tokens, so they went
+through even when the token limit was already reached.

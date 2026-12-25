@@ -1,6 +1,7 @@
 """Build the configured model client."""
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 import httpx
 
@@ -8,6 +9,13 @@ from askkdb.config import Settings
 from askkdb.llm.base import LLMAuthError, LLMClient, LLMRequest, LLMResponse
 from askkdb.llm.providers.gemini import GeminiClient
 from askkdb.llm.providers.groq import GroqClient
+from askkdb.llm.resilient import Limits, ResilientLLM, Route
+from askkdb.llm.usage import DailyLimitedLLM
+
+
+class Models(NamedTuple):
+    main: LLMClient
+    fallback: LLMClient | None
 
 
 def build_client(settings: Settings, provider: str | None = None) -> LLMClient:
@@ -24,13 +32,39 @@ def build_client(settings: Settings, provider: str | None = None) -> LLMClient:
     raise ValueError(f"unknown provider '{provider}'")
 
 
-def build_fallback(settings: Settings) -> LLMClient | None:
+def other_provider(settings: Settings) -> str | None:
     """The other provider, if it has a key."""
     if settings.llm_provider == "gemini" and settings.groq_api_key:
-        return build_client(settings, "groq")
+        return "groq"
     if settings.llm_provider == "groq" and settings.gemini_api_key:
-        return build_client(settings, "gemini")
+        return "gemini"
     return None
+
+
+def _route(settings: Settings, provider: str) -> Route:
+    if provider == "gemini":
+        limits = Limits(settings.gemini_rpm)
+    else:
+        limits = Limits(settings.groq_rpm, settings.groq_tpm)
+    return Route(build_client(settings, provider), limits)
+
+
+def build_models(settings: Settings, *, use_fallback: bool = True) -> Models:
+    """The model stack the agent uses.
+
+    The two providers cover for each other in two ways. If one is down, the other takes
+    the call. If one keeps giving unusable replies, the other is asked once.
+    """
+    main = _route(settings, settings.llm_provider)
+    other = other_provider(settings) if use_fallback else None
+    if other is None:
+        return Models(DailyLimitedLLM(ResilientLLM([main]), settings), None)
+    # Shared, so both uses count against the same limits.
+    second = _route(settings, other)
+    return Models(
+        DailyLimitedLLM(ResilientLLM([main, second]), settings),
+        DailyLimitedLLM(ResilientLLM([second]), settings),
+    )
 
 
 def model_name(settings: Settings, provider: str | None = None) -> str:

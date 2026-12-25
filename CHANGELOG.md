@@ -2,6 +2,18 @@
 
 Each version is a git tag.
 
+## v8 - Resilience, limits and traces
+
+**Added**
+- Model calls are paced under the provider's limits, retried with backoff, and moved to the
+  other provider during an outage. A provider that keeps failing is left alone for 30 seconds.
+- A daily token limit shared by all processes. See `askkdb usage`.
+- A trace for every run, without questions, values or results. See `askkdb trace RUN`.
+- JSON logs on stderr, set with `ASKKDB_LOG_LEVEL`.
+
+**Changed**
+- `eval` uses only the configured provider, never the fallback.
+
 ## v7 - Lookups and self-correction
 
 **Added**

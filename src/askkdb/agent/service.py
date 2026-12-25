@@ -20,6 +20,7 @@ from askkdb.config import DbRole, Settings
 from askkdb.llm.base import LLMClient
 from askkdb.safety.question import clean_question
 from askkdb.semantic.layer import load_definitions
+from askkdb.tracing import TraceStore
 
 
 class UnknownRunError(LookupError):
@@ -41,6 +42,7 @@ class Agent:
         now: Callable[[], datetime] = _utc_now,
     ) -> None:
         self.approvals = ApprovalStore(settings)
+        self.traces = TraceStore(settings)
         steps = Steps(settings, llm, fallback, self.approvals, load_definitions(), now)
         self._graph = build_graph(steps).compile(checkpointer=checkpointer)
 
@@ -80,7 +82,8 @@ class Agent:
 
     def _advance(self, run_id: str, step: Any) -> Outcome:
         # "sync" saves each step before the next begins, so a crash loses nothing.
-        values = self._graph.invoke(step, self._config(run_id), durability="sync")
+        with self.traces.turn(run_id):
+            values = self._graph.invoke(step, self._config(run_id), durability="sync")
         return self._outcome(run_id, values)
 
     @staticmethod

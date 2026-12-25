@@ -11,6 +11,7 @@ from pydantic import BaseModel
 
 from askkdb.config import Settings
 from askkdb.llm.base import LLMClient, LLMError, LLMRequest, LLMResponse
+from askkdb.tracing import record
 
 
 class BudgetExceededError(LLMError):
@@ -60,4 +61,12 @@ class BudgetedLLM:
         finally:
             self.spent.seconds += self._clock() - started
         self.spent.tokens += response.usage.total
+        record(
+            "llm_call",
+            purpose=request.purpose,
+            model=f"{response.provider}/{response.model}",
+            tokens=response.usage.total,
+            ms=round(response.latency_ms),
+            finish=response.finish_reason,
+        )
         return response

@@ -1,12 +1,16 @@
 """Command line entry point."""
 
+import functools
 import getpass
+import logging
+import sys
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
+import structlog
 import typer
 from langgraph.checkpoint.memory import InMemorySaver
 from rich.console import Console
@@ -22,8 +26,10 @@ from askkdb.db.executor import QueryResult
 from askkdb.db.seed import reset_database
 from askkdb.errors import USER_FACING
 from askkdb.evaluation import EVAL_DIR, evaluate, load_items
-from askkdb.llm.factory import LazyClient, build_client, build_fallback, model_name
+from askkdb.llm.factory import LazyClient, build_models, model_name, other_provider
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
+from askkdb.llm.usage import read_usage
+from askkdb.tracing import TraceStore
 
 app = typer.Typer(no_args_is_help=True, help="Ask a database questions in plain English.")
 db_app = typer.Typer(no_args_is_help=True, help="Manage the demo database.")
@@ -31,6 +37,22 @@ app.add_typer(db_app, name="db")
 console = Console()
 
 _COLOURS = {Status.ANSWERED: "green", Status.APPLIED: "green"}
+
+
+@app.callback()
+def _set_up() -> None:
+    """Ask a database questions in plain English."""
+    level = logging.getLevelNamesMapping()[get_settings().log_level.upper()]
+    structlog.configure(
+        processors=[
+            structlog.processors.add_log_level,
+            structlog.processors.TimeStamper(fmt="iso"),
+            structlog.processors.JSONRenderer(),
+        ],
+        wrapper_class=structlog.make_filtering_bound_logger(level),
+        # Logs go to stderr, so piping an answer somewhere stays clean.
+        logger_factory=structlog.PrintLoggerFactory(sys.stderr),
+    )
 
 
 @contextmanager
@@ -47,8 +69,10 @@ def _agent() -> Iterator[Agent]:
     settings = get_settings()
     prepare_control_database(settings)
     # Approving a change never calls the model, so it must not need an API key.
-    llm = LazyClient(lambda: build_client(settings), model_name(settings))
-    with _friendly_errors(), open_agent(settings, llm, fallback=build_fallback(settings)) as agent:
+    models = functools.cache(lambda: build_models(settings))
+    llm = LazyClient(lambda: models().main, model_name(settings))
+    fallback = models().fallback if other_provider(settings) else None
+    with _friendly_errors(), open_agent(settings, llm, fallback=fallback) as agent:
         yield agent
 
 
@@ -161,6 +185,28 @@ def pending() -> None:
     console.print(table)
 
 
+@app.command()
+def trace(run_id: str) -> None:
+    """Show what a run did, step by step. Contains no values from questions or data."""
+    table = Table("time", "step", "details")
+    for at, step, data in TraceStore(get_settings()).read(run_id):
+        details = ", ".join(f"{k}={v}" for k, v in data.items() if v is not None)
+        table.add_row(f"{at:%H:%M:%S}", step, escape(details))
+    console.print(table)
+
+
+@app.command()
+def usage() -> None:
+    """Show tokens used in the last week."""
+    settings = get_settings()
+    prepare_control_database(settings)
+    table = Table("day", "model", "calls", "input tokens", "output tokens")
+    for row in read_usage(settings):
+        table.add_row(*map(str, row))
+    console.print(table)
+    console.print(f"Daily limit: {settings.max_daily_tokens:,} tokens")
+
+
 @app.command("eval")
 def run_eval(
     split: Annotated[str, typer.Option(help="dev or held_out")] = "dev",
@@ -172,7 +218,10 @@ def run_eval(
     prepare_control_database(settings)
     with _friendly_errors():
         llm = RecordedLLM(
-            EVAL_DIR / "recordings", model_name(settings), build_client(settings) if live else None
+            EVAL_DIR / "recordings",
+            model_name(settings),
+            # One provider only: a score that mixes two models describes neither.
+            build_models(settings, use_fallback=False).main if live else None,
         )
         agent = Agent(settings, llm, InMemorySaver())
         outcomes = evaluate(load_items(split), agent, settings, delay_s=delay)

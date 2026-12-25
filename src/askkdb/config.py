@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash-lite"
     groq_model: str = "openai/gpt-oss-120b"
     llm_timeout_s: float = Field(default=30.0, gt=0)
+    # Stay under the provider's limits. Check your own account page: they vary by plan.
+    gemini_rpm: int = Field(default=10, ge=1)
+    groq_rpm: int = Field(default=10, ge=1)
+    groq_tpm: int = Field(default=8_000, ge=1)
+    max_daily_tokens: int = Field(default=200_000, ge=0)
 
     # Hard ceilings for one question, however the agent loops.
     max_llm_calls: int = Field(default=8, ge=1)
@@ -67,6 +72,8 @@ class Settings(BaseSettings):
     approval_ttl_s: int = Field(default=900, ge=1)
     # In planner units. Ordinary questions on the demo data cost under 500.
     max_plan_cost: float = Field(default=100_000, gt=0)
+
+    log_level: Literal["debug", "info", "warning", "error"] = "warning"
 
     # "Today" for relative dates. The demo data is fixed in time, so this is too.
     reference_date: date = date(2026, 7, 1)

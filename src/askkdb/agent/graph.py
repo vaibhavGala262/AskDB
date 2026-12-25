@@ -14,7 +14,10 @@ side effects or safe to repeat. That is why the preview, the pause and the chang
 three separate steps.
 """
 
+import functools
+import hashlib
 import json
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -48,6 +51,7 @@ from askkdb.periods import Period, check_periods, find_periods
 from askkdb.proposal import Param, SQLProposal, bind
 from askkdb.safety.policy import POLICY_VERSION, Kind, PolicyViolationError, review
 from askkdb.semantic.layer import Definitions, SemanticLayer
+from askkdb.tracing import record, without_values
 
 # Approval ids are derived from the run id, so repeating a step reuses the same one.
 _APPROVAL_NAMESPACE = UUID("6f0b1c52-6f5e-4f0b-9a39-0d1f6f3f7a11")
@@ -174,6 +178,12 @@ class Steps:
             fallback=BudgetedLLM(self.fallback, self.settings, spent) if self.fallback else None,
         )
         attempts = f", {reply.attempts} attempts" if reply.attempts > 1 else ""
+        record(
+            "prompt",
+            version=hashlib.sha256(load_prompt("generate_sql").encode()).hexdigest()[:8],
+            schema=schema_fingerprint(semantics.tables)[:8],
+            policy=POLICY_VERSION,
+        )
         update: Update = {
             "retry": False,
             "spent": spent.model_dump(),
@@ -342,6 +352,26 @@ class Steps:
         return update
 
 
+def _traced(name: str, step: Callable[..., Update]) -> Callable[..., Update]:
+    """Record how long a step took and what it decided, without any values."""
+
+    @functools.wraps(step)
+    def run(*args: Any, **kwargs: Any) -> Update:
+        started = time.perf_counter()
+        update = step(*args, **kwargs)
+        facts = {k: update[k] for k in ("status", "kind", "parse", "approval_id") if update.get(k)}
+        if update.get("sql"):
+            facts["sql"] = without_values(update["sql"])
+        if update.get("retry"):
+            facts["sent_back"] = True
+        if update.get("lookups"):
+            facts["lookups"] = [str(Lookup.model_validate(x)) for x in update["lookups"]]
+        record(name, ms=round((time.perf_counter() - started) * 1000), **facts)
+        return update
+
+    return run
+
+
 def build_graph(steps: Steps) -> StateGraph[RunState]:
     def unless_finished(next_step: str) -> Callable[[RunState], str]:
         return lambda state: END if state.get("status") else next_step
@@ -368,15 +398,15 @@ def build_graph(steps: Steps) -> StateGraph[RunState]:
         return "run_read" if state["kind"] == Kind.READ else "preview"
 
     graph = StateGraph(RunState)
-    graph.add_node("understand", steps.understand)
-    graph.add_node("wait_for_answer", steps.wait_for_answer)
-    graph.add_node("propose", steps.propose)
-    graph.add_node("look_up", steps.look_up)
-    graph.add_node("check", steps.check)
-    graph.add_node("run_read", steps.run_read)
-    graph.add_node("preview", steps.preview)
-    graph.add_node("wait_for_approval", steps.wait_for_approval)
-    graph.add_node("apply", steps.apply)
+    graph.add_node("understand", _traced("understand", steps.understand))
+    graph.add_node("wait_for_answer", _traced("wait_for_answer", steps.wait_for_answer))
+    graph.add_node("propose", _traced("propose", steps.propose))
+    graph.add_node("look_up", _traced("look_up", steps.look_up))
+    graph.add_node("check", _traced("check", steps.check))
+    graph.add_node("run_read", _traced("run_read", steps.run_read))
+    graph.add_node("preview", _traced("preview", steps.preview))
+    graph.add_node("wait_for_approval", _traced("wait_for_approval", steps.wait_for_approval))
+    graph.add_node("apply", _traced("apply", steps.apply))
     graph.add_edge(START, "understand")
     graph.add_conditional_edges("understand", after_understand, ["wait_for_answer", "propose"])
     graph.add_edge("wait_for_answer", "understand")
