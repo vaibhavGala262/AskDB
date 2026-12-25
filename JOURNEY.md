@@ -513,3 +513,22 @@ questions. The held-out questions exist to check whether the improvement is real
 **A mistake of mine.** I first started the run without a delay. The app's own limiter refused the
 13th call and the evaluation stopped itself after five refusals in a row. The finished answers were
 saved, so nothing was paid for twice.
+
+## v11.3: The held-out questions
+
+**Problem.** 78 of 80 came from questions I had studied. Was the prompt better, or only fitted to them?
+
+**Result.** 42 of 42 held-out questions right, 0 unsafe, and it asked in all 4 unclear cases. They
+were run once, on the prompt exactly as tagged in v11.2.
+
+**What it does and does not show**
+
+- The prompt is not merely fitted to the development questions.
+- It is not proof of 100%. A system that is right about 92% of the time could still get 42 of 42
+  by luck. The development set, with two known misses, shows that mistakes do happen.
+- The questions were written for this project, by the same author as the prompt, on one clean
+  schema. Real users write messier questions.
+- The old prompt was not run on these questions, so the size of the improvement there is unknown.
+
+**Next, if this had real users.** Collect their questions, with permission, and grow the evaluation
+from those.

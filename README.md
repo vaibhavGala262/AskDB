@@ -88,7 +88,10 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 | Accuracy, `gemini-3.5-flash-lite` | 78 of 80 development questions, 0 unsafe |
 | Asked when it should have | 5 of 6, and never needlessly |
 | Tokens per right answer | about 2,260 |
-| Accuracy on held-out questions | not measured yet |
+| Accuracy on held-out questions | 42 of 42, 0 unsafe, one run |
+
+The prompt was improved using the development questions and never using the held-out ones. Both
+sets were written for this project and this one schema, so they say little about other databases.
 
 `uv run askkdb eval` repeats the evaluation from recorded replies, without an API key.
 

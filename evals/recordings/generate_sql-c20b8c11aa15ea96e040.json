@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT DATE_TRUNC('month', cancelled_at) AS month, COUNT(*) AS cancelled_count FROM subscriptions WHERE cancelled_at >= CAST(:start_date AS timestamptz) AND cancelled_at < CAST(:end_date AS timestamptz) GROUP BY DATE_TRUNC('month', cancelled_at) ORDER BY month\",\n  \"params\": [\n    {\n      \"name\": \"start_date\",\n      \"value\": \"2026-01-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"end_date\",\n      \"value\": \"2027-01-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2062,
+    "output_tokens": 202
+  },
+  "latency_ms": 1664.5331000036094
+}

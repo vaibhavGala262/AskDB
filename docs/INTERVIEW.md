@@ -66,7 +66,9 @@ schemas, and tracing across services with OpenTelemetry.
 
 - Accuracy is 78 of 80 on the *development* questions, up from 74 after one prompt change, with
   one small model and one run each. The prompt was improved by looking at these same questions,
-  so the number flatters it. The held-out questions, the fairer test, have not been run yet.
+  so the number flatters it. The held-out questions, never used for tuning, gave 42 of 42.
+- That is not "100% accurate". With 42 questions, a true accuracy of about 92% could still give
+  a perfect score by luck. The questions were also written for this project, on one schema.
 - The load numbers come from one laptop and a scripted model with a fixed delay.
 - It has not been deployed to a cloud.
 - An outside review of the plan found the approval race, and AI tools helped write the code. Be

@@ -2,6 +2,11 @@
 
 Each version is a git tag.
 
+## v11.3 - Held-out result
+
+**Added**
+- Recorded replies and a baseline for the 42 held-out questions: 42 right, 0 unsafe.
+
 ## v11.2 - Better prompt
 
 **Changed**

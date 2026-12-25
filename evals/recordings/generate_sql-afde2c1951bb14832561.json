@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": {\n    \"question\": \"How should we measure which country is doing best?\",\n    \"options\": [\n      \"By net revenue\",\n      \"By gross sales\",\n      \"By active customers\",\n      \"By recurring revenue\"\n    ]\n  },\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2120,
+    "output_tokens": 95
+  },
+  "latency_ms": 1125.7528999994975
+}

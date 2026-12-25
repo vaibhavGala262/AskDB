@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM products WHERE category = :category\",\n  \"params\": [\n    {\n      \"name\": \"category\",\n      \"value\": \"Electronics\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2056,
+    "output_tokens": 75
+  },
+  "latency_ms": 8735.866300005
+}

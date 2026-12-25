@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT SUM(oi.quantity) FROM order_items oi JOIN orders o ON oi.order_id = o.order_id JOIN products p ON oi.product_id = p.product_id JOIN customers c ON o.customer_id = c.customer_id WHERE o.status = 'completed' AND p.category = :category AND c.country = :country\",\n  \"params\": [\n    {\n      \"name\": \"category\",\n      \"value\": \"Home\"\n    },\n    {\n      \"name\": \"country\",\n      \"value\": \"Japan\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2063,
+    "output_tokens": 166
+  },
+  "latency_ms": 3031.3816999841947
+}
