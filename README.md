@@ -36,6 +36,8 @@ You need [uv](https://docs.astral.sh/uv/) and Docker. The demo model is a script
 questions. Everything around it is real.
 
 ```sh
+git clone https://github.com/vaibhavGala262/AskDB.git
+cd AskDB
 cp .env.example .env                 # then set ASKKDB_LLM_PROVIDER=demo in it
 docker compose up -d --wait
 uv run askkdb db reset               # load the synthetic shop
