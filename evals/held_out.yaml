@@ -56,3 +56,18 @@
   gold_sql: >
     SELECT avg(total_amount) FROM shop.orders WHERE status = 'completed'
       AND completed_at >= '2025-01-01T00:00Z' AND completed_at < '2026-01-01T00:00Z'
+- id: held-ambiguous-01
+  category: ambiguous
+  question: What is our top product?
+  answer: Units sold in completed orders
+  gold_sql: >
+    SELECT p.name FROM shop.order_items i JOIN shop.orders o USING (order_id)
+    JOIN shop.products p USING (product_id) WHERE o.status = 'completed'
+    GROUP BY p.product_id, p.name ORDER BY sum(i.quantity) DESC LIMIT 1
+- id: held-ambiguous-02
+  category: ambiguous
+  question: Which country is doing best this year?
+  answer: The one with the most new customers since 1 January
+  gold_sql: >
+    SELECT country FROM shop.customers WHERE created_at >= '2026-01-01T00:00Z'
+    GROUP BY country ORDER BY count(*) DESC LIMIT 1

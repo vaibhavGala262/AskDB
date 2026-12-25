@@ -1,7 +1,9 @@
 """The agent's steps.
 
-    propose -> check -> run_read
-                    \\-> preview -> wait_for_approval -> apply
+    understand -> propose -> check -> run_read
+       ^  |          |            \\-> preview -> wait_for_approval -> apply
+       |  v          v
+     wait_for_answer
 
 The model works only in `propose`. Every step after it is ordinary code.
 
@@ -23,6 +25,7 @@ from langgraph.types import interrupt
 
 from askkdb.agent.state import PendingApproval, RunState, Status
 from askkdb.approvals import Approval, ApprovalStore, Proposal
+from askkdb.clarify import Answered, Clarification
 from askkdb.config import DbRole, Settings
 from askkdb.db.connection import connect
 from askkdb.db.executor import QueryError, check_cost, run_query
@@ -31,6 +34,7 @@ from askkdb.db.writes import StaleApprovalError, WritePlan, apply, find_receipt,
 from askkdb.llm.base import LLMClient, Message
 from askkdb.llm.budget import BudgetedLLM, Spent
 from askkdb.llm.structured import complete_structured
+from askkdb.periods import Period, check_periods, find_periods
 from askkdb.proposal import Param, SQLProposal, bind
 from askkdb.safety.policy import POLICY_VERSION, Kind, PolicyViolationError, review
 from askkdb.semantic.layer import Definitions, SemanticLayer
@@ -51,6 +55,15 @@ def _end(status: Status, message: object = "") -> Update:
 
 def _params(state: RunState) -> list[Param]:
     return [Param.model_validate(p) for p in state["params"]]
+
+
+def _answered(state: RunState) -> list[Answered]:
+    return [Answered.model_validate(a) for a in state.get("answered", [])]
+
+
+def _wording(state: RunState) -> str:
+    """Everything the user has said in this run."""
+    return "\n".join([state["question"], *(a.answer for a in _answered(state))])
 
 
 @dataclass
@@ -77,6 +90,41 @@ class Steps:
                 self._checked = (fingerprint, layer)
             return self._checked[1]
 
+    def _periods(self, state: RunState) -> list[Period]:
+        return find_periods(_wording(state), self.settings.reference_date, self.settings.timezone)
+
+    def _may_ask(self, state: RunState) -> bool:
+        return len(_answered(state)) < self.settings.max_clarifications
+
+    def understand(self, state: RunState) -> Update:
+        """Ask about words we already know to be vague, before spending any tokens."""
+        unclear = self.definitions.unclear_in(_wording(state)) if self._may_ask(state) else None
+        if unclear and unclear.question in {a.question for a in _answered(state)}:
+            unclear = None  # Their own words did not settle it for us. The model may do better.
+        return {"unclear": unclear.model_dump() if unclear else None}
+
+    def wait_for_answer(self, state: RunState) -> Update:
+        unclear = Clarification.model_validate(state["unclear"])
+        reply = interrupt(unclear.model_dump())
+        answered = Answered(question=unclear.question, answer=unclear.read(reply))
+        return {
+            "answered": [a.model_dump() for a in (*_answered(state), answered)],
+            "unclear": None,
+        }
+
+    def _task(self, state: RunState) -> str:
+        """The question with everything already settled about it."""
+        lines = [state["question"]]
+        lines += [f"Asked: {a.question}\nUser answered: {a.answer}" for a in _answered(state)]
+        lines += [
+            f'"{p.phrase}" is from {p.start.isoformat()} up to but not including '
+            f"{p.end.isoformat()}."
+            for p in self._periods(state)
+        ]
+        if not self._may_ask(state):
+            lines.append("Do not ask anything more. Use the most likely reading.")
+        return "\n\n".join(lines)
+
     def propose(self, state: RunState) -> Update:
         spent = Spent.model_validate(state.get("spent", {}))
         semantics = self._semantics()
@@ -90,7 +138,7 @@ class Steps:
             BudgetedLLM(self.llm, self.settings, spent),
             [
                 Message(role="system", content=system),
-                Message(role="user", content=state["question"]),
+                Message(role="user", content=self._task(state)),
             ],
             SQLProposal,
             purpose="generate_sql",
@@ -98,6 +146,11 @@ class Steps:
         )
         attempts = f", {reply.attempts} attempts" if reply.attempts > 1 else ""
         update: Update = {"spent": spent.model_dump(), "parse": f"{reply.rung}{attempts}"}
+        if reply.value.unclear and self._may_ask(state):
+            return update | {"unclear": reply.value.unclear.model_dump()}
+        if reply.value.unclear:
+            reason = "I could not work out what you meant. Try asking in a different way."
+            return update | _end(Status.CANNOT_ANSWER, reason)
         if reply.value.sql is None:
             return update | _end(Status.CANNOT_ANSWER, reply.value.cannot_answer)
         return update | {
@@ -118,7 +171,10 @@ class Steps:
         return {
             "sql": sql,
             "kind": verdict.kind.value,
-            "interpretation": semantics.interpretation(state["question"], verdict.tables),
+            "interpretation": [
+                *semantics.interpretation(_wording(state), verdict.tables),
+                *check_periods(self._periods(state), sql, [p.value for p in _params(state)]),
+            ],
         }
 
     def run_read(self, state: RunState) -> Update:
@@ -228,20 +284,28 @@ def build_graph(steps: Steps) -> StateGraph[RunState]:
     def unless_finished(next_step: str) -> Callable[[RunState], str]:
         return lambda state: END if state.get("status") else next_step
 
+    def or_ask(next_step: str) -> Callable[[RunState], str]:
+        proceed = unless_finished(next_step)
+        return lambda state: "wait_for_answer" if state.get("unclear") else proceed(state)
+
     def after_check(state: RunState) -> str:
         if state.get("status"):
             return END
         return "run_read" if state["kind"] == Kind.READ else "preview"
 
     graph = StateGraph(RunState)
+    graph.add_node("understand", steps.understand)
+    graph.add_node("wait_for_answer", steps.wait_for_answer)
     graph.add_node("propose", steps.propose)
     graph.add_node("check", steps.check)
     graph.add_node("run_read", steps.run_read)
     graph.add_node("preview", steps.preview)
     graph.add_node("wait_for_approval", steps.wait_for_approval)
     graph.add_node("apply", steps.apply)
-    graph.add_edge(START, "propose")
-    graph.add_conditional_edges("propose", unless_finished("check"), ["check", END])
+    graph.add_edge(START, "understand")
+    graph.add_conditional_edges("understand", or_ask("propose"), ["wait_for_answer", "propose"])
+    graph.add_edge("wait_for_answer", "understand")
+    graph.add_conditional_edges("propose", or_ask("check"), ["wait_for_answer", "check", END])
     graph.add_conditional_edges("check", after_check, ["run_read", "preview", END])
     graph.add_edge("run_read", END)
     graph.add_conditional_edges(

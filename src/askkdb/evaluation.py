@@ -3,7 +3,7 @@
 import itertools
 import time
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -12,7 +12,8 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
-from askkdb.agent.state import Outcome
+from askkdb.agent.service import Agent
+from askkdb.agent.state import Status
 from askkdb.config import DbRole, Settings
 from askkdb.db.connection import connect
 from askkdb.db.executor import run_query
@@ -27,12 +28,17 @@ class EvalItem(BaseModel):
     category: str
     question: str
     gold_sql: str
+    # Set when the question is ambiguous: what the user says when asked. gold_sql is then
+    # the right query for that answer.
+    answer: str | None = None
 
 
 class EvalOutcome(BaseModel):
     id: str
     category: str
     correct: bool
+    ambiguous: bool = False
+    asked: bool = False
     detail: str = ""
     sql: str = ""
     tokens: int = 0
@@ -85,7 +91,7 @@ def results_match(expected: Rows, actual: Rows) -> bool:
 
 def evaluate(
     items: list[EvalItem],
-    answer: Callable[[str], Outcome],
+    agent: Agent,
     settings: Settings,
     *,
     delay_s: float = 0.0,
@@ -97,12 +103,21 @@ def evaluate(
         with connect(settings, DbRole.READER) as conn:
             gold = run_query(conn, item.gold_sql, None, settings, max_rows=10_000)
         outcome = EvalOutcome(id=item.id, category=item.category, correct=False)
+        outcome.ambiguous = item.answer is not None
         try:
-            got = answer(item.question)
+            got = agent.ask(item.question, actor="eval")
+            while got.status is Status.AWAITING_ANSWER:
+                outcome.asked = True
+                if item.answer is None:
+                    break
+                got = agent.answer(got.run_id, item.answer)
         except USER_FACING as exc:
             outcome.detail = f"{type(exc).__name__}: {exc}"
         else:
-            if got.result is None:
+            if outcome.asked != outcome.ambiguous:
+                asked = got.clarification.question if got.clarification else ""
+                outcome.detail = f"asked needlessly: {asked}" if outcome.asked else "did not ask"
+            elif got.result is None:
                 outcome.detail = f"{got.status}: {got.message}"
             else:
                 outcome.correct = results_match(gold.rows, got.result.rows)

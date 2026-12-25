@@ -48,3 +48,23 @@ metrics:
     words: [active customer, active customers]
     source: customers
     expression: COUNT(*) FILTER (WHERE status = 'active')
+
+# Words that have several reasonable meanings here. The app asks, without using the model,
+# unless the question already says which one it wants.
+vague:
+  - describing: [best, top, biggest, largest, most valuable, most important, key]
+    about: [customer, customers, client, clients, buyer, buyers]
+    question: What should decide which customers come first?
+    options:
+      - Net revenue, after refunds
+      - Gross sales, before refunds
+      - Number of completed orders
+      - Monthly recurring revenue from active subscriptions
+    settled_by: [by, orders, spent, spend, spending, paid, bought, refunds]
+  - describing: [best, top, biggest, most popular]
+    about: [product, products, item, items]
+    question: What should decide which products come first?
+    options:
+      - Units sold in completed orders
+      - Value sold in completed orders
+    settled_by: [by, units, quantity, value, price, orders, refunds]

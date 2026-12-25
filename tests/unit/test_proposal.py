@@ -46,6 +46,14 @@ def test_inconsistent_proposals_are_rejected(bad: dict) -> None:
         propose(**bad)
 
 
+def test_a_reply_cannot_both_ask_and_answer() -> None:
+    unclear = {"question": "Which?", "options": ["a", "b"]}
+    fields = {"params": [], "cannot_answer": None, "unclear": unclear}
+    assert SQLProposal.model_validate({"sql": None, **fields}).unclear is not None
+    with pytest.raises(ValidationError, match="exactly one"):
+        SQLProposal.model_validate({"sql": "SELECT 1", **fields})
+
+
 def test_duplicate_parameter_is_rejected() -> None:
     with pytest.raises(ValidationError, match="defined twice"):
         SQLProposal(

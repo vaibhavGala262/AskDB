@@ -222,6 +222,7 @@ def reset_database(conninfo: str) -> dict[str, int]:
             copy = sql.SQL("COPY shop.{} FROM STDIN").format(sql.Identifier(table))
             with conn.cursor().copy(copy) as writer:
                 writer.write(payload)
+        conn.execute(_load_sql("after_load.sql"))
         for table, rows in demo_data().items():
             # The rows above brought their own ids, so new ones must start after them.
             restart = sql.SQL("ALTER TABLE shop.{} ALTER {} RESTART WITH {}")

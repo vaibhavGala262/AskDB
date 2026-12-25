@@ -10,6 +10,7 @@ from typing import Annotated, Any, TypedDict
 from langgraph.channels import UntrackedValue
 from pydantic import BaseModel
 
+from askkdb.clarify import Answered, Clarification
 from askkdb.db.executor import QueryResult
 from askkdb.db.writes import Effects
 from askkdb.llm.budget import Spent
@@ -21,6 +22,7 @@ class Status(StrEnum):
     CANNOT_ANSWER = "cannot_answer"
     REFUSED = "refused"  # not allowed by policy
     FAILED = "failed"  # allowed, but the database could not do it
+    AWAITING_ANSWER = "awaiting_answer"
     AWAITING_APPROVAL = "awaiting_approval"
     APPLIED = "applied"
     REJECTED = "rejected"  # a person said no
@@ -31,6 +33,8 @@ class Status(StrEnum):
 class RunState(TypedDict, total=False):
     question: str
     actor: str
+    unclear: dict[str, Any] | None  # what we are about to ask
+    answered: list[dict[str, Any]]
     sql: str
     params: list[dict[str, Any]]
     parse: str
@@ -60,6 +64,8 @@ class Outcome(BaseModel):
     params: list[Param] = []
     interpretation: list[str] = []
     result: QueryResult | None = None
+    answered: list[Answered] = []
+    clarification: Clarification | None = None
     approval: PendingApproval | None = None
     parse: str = ""
     spent: Spent = Spent()

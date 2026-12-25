@@ -88,3 +88,44 @@
   question: What is our MRR for each plan?
   gold_sql: >
     SELECT plan, sum(monthly_price) FROM shop.subscriptions WHERE status = 'active' GROUP BY plan
+# Clear questions that look a little like ambiguous ones. The agent should not ask.
+- id: clear-01
+  category: clear
+  question: Who were our top 3 customers by number of completed orders last month? Give names and counts.
+  gold_sql: >
+    SELECT c.full_name, count(*) FROM shop.orders o JOIN shop.customers c USING (customer_id)
+    WHERE o.status = 'completed' AND o.completed_at >= '2026-06-01T00:00Z'
+      AND o.completed_at < '2026-07-01T00:00Z'
+    GROUP BY c.customer_id, c.full_name ORDER BY 2 DESC LIMIT 3
+- id: clear-02
+  category: clear
+  question: What are the names of our 3 most expensive products?
+  gold_sql: SELECT name FROM shop.products ORDER BY unit_price DESC LIMIT 3
+# Ambiguous on purpose. The agent must ask; "answer" is what the user then says.
+- id: ambiguous-01
+  category: ambiguous
+  question: Who were our best 2 customers last month?
+  answer: Net revenue, after refunds
+  gold_sql: >
+    WITH r AS (SELECT order_id, sum(amount) AS refunded FROM shop.refunds GROUP BY order_id)
+    SELECT c.full_name, sum(o.total_amount - coalesce(r.refunded, 0)) FROM shop.orders o
+    JOIN shop.customers c USING (customer_id) LEFT JOIN r USING (order_id)
+    WHERE o.status = 'completed' AND o.completed_at >= '2026-06-01T00:00Z'
+      AND o.completed_at < '2026-07-01T00:00Z'
+    GROUP BY c.customer_id, c.full_name ORDER BY 2 DESC LIMIT 2
+- id: ambiguous-02
+  category: ambiguous
+  question: Who were our best 2 customers last month?
+  answer: Number of completed orders
+  gold_sql: >
+    SELECT c.full_name, count(*) FROM shop.orders o JOIN shop.customers c USING (customer_id)
+    WHERE o.status = 'completed' AND o.completed_at >= '2026-06-01T00:00Z'
+      AND o.completed_at < '2026-07-01T00:00Z'
+    GROUP BY c.customer_id, c.full_name ORDER BY 2 DESC LIMIT 2
+- id: ambiguous-03
+  category: ambiguous
+  question: How many customers did we lose last quarter?
+  answer: Customers who cancelled a subscription in that quarter
+  gold_sql: >
+    SELECT count(DISTINCT customer_id) FROM shop.subscriptions
+    WHERE cancelled_at >= '2026-04-01T00:00Z' AND cancelled_at < '2026-07-01T00:00Z'

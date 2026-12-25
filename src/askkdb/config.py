@@ -4,6 +4,7 @@ from datetime import date
 from enum import StrEnum
 from functools import lru_cache
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from psycopg.conninfo import make_conninfo
 from pydantic import Field, SecretStr
@@ -51,6 +52,7 @@ class Settings(BaseSettings):
     max_llm_calls: int = Field(default=8, ge=1)
     max_run_tokens: int = Field(default=30_000, ge=1)
     max_run_seconds: float = Field(default=90.0, gt=0)
+    max_clarifications: int = Field(default=2, ge=0)
 
     connect_timeout_s: int = Field(default=5, ge=1)
     statement_timeout_ms: int = Field(default=5_000, ge=1)
@@ -64,6 +66,8 @@ class Settings(BaseSettings):
 
     # "Today" for relative dates. The demo data is fixed in time, so this is too.
     reference_date: date = date(2026, 7, 1)
+    # Where a day starts and ends for phrases like "last month".
+    timezone: ZoneInfo = ZoneInfo("UTC")
 
     def conninfo(self, role: DbRole) -> str:
         password = {

@@ -9,7 +9,7 @@ business database.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import cached_property
 from importlib import resources
 from typing import Any
@@ -20,8 +20,14 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field
 from sqlglot import exp
 
+from askkdb.clarify import Clarification
 from askkdb.db.introspect import Column, Table
 from askkdb.safety.policy import Kind, PolicyViolationError, render_sql, review
+
+
+def _any_of(words: Iterable[str]) -> str:
+    """Longest first, so "gross revenue" is not read as "revenue"."""
+    return "(?:" + "|".join(map(re.escape, sorted(words, key=len, reverse=True))) + ")"
 
 
 class SemanticLayerError(Exception):
@@ -45,25 +51,63 @@ class Metric(BaseModel):
     time_column: str | None = None
 
 
+class VagueTerm(BaseModel):
+    """A description such as "best customers" that people mean in different ways."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    describing: list[str] = Field(min_length=1)
+    about: list[str] = Field(min_length=1)
+    question: str
+    options: list[str]
+    settled_by: list[str]
+
+    @cached_property
+    def clarification(self) -> Clarification:
+        return Clarification(question=self.question, options=self.options)
+
+    @cached_property
+    def _pattern(self) -> re.Pattern[str]:
+        # Up to two words between, as in "best 2 customers" or "top five new customers",
+        # but "best day for customers" is about the day.
+        between = r"(?:(?!(?:for|of|in|to|from|with|and|at|on)\b)\w+\s+){0,2}"
+        return re.compile(
+            rf"\b{_any_of(self.describing)}\s+{between}{_any_of(self.about)}\b",
+            re.IGNORECASE,
+        )
+
+    def is_open_in(self, text: str) -> bool:
+        settled = re.search(rf"\b{_any_of(self.settled_by)}\b", text, re.IGNORECASE)
+        return bool(self._pattern.search(text)) and not settled
+
+
 class Definitions(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     datasets: dict[str, Dataset]
     metrics: dict[str, Metric]
+    vague: list[VagueTerm] = []
 
     @cached_property
     def _word_pattern(self) -> tuple[re.Pattern[str], dict[str, str]]:
         owner = {word.lower(): name for name, m in self.metrics.items() for word in m.words}
-        # Longest first, so "gross revenue" is not also read as "revenue".
-        longest_first = sorted(owner, key=len, reverse=True)
-        pattern = r"\b(" + "|".join(map(re.escape, longest_first)) + r")\b"
-        return re.compile(pattern, re.IGNORECASE), owner
+        return re.compile(rf"\b({_any_of(owner)})\b", re.IGNORECASE), owner
 
     def mentioned(self, question: str) -> list[str]:
         """Metrics whose words appear in the question, in order."""
         pattern, owner = self._word_pattern
         found = [owner[match.lower()] for match in pattern.findall(question)]
         return list(dict.fromkeys(found))
+
+    def unclear_in(self, text: str) -> Clarification | None:
+        """What to ask about, if a known vague term is left open.
+
+        Leans towards not asking. A term missed here can still be raised by the model,
+        while a needless question cannot be taken back.
+        """
+        if self.mentioned(text):
+            return None
+        return next((term.clarification for term in self.vague if term.is_open_in(text)), None)
 
 
 def load_definitions(name: str = "shop") -> Definitions:

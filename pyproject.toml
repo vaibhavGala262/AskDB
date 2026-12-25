@@ -16,6 +16,7 @@ dependencies = [
     "sqlglot>=30.41.0",
     "structlog>=24.4",
     "typer>=0.15",
+    "tzdata>=2026.6",
 ]
 
 [project.scripts]

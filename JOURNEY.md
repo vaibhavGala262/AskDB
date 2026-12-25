@@ -217,3 +217,44 @@ objects in the business database.
 
 **Not measured yet.** Whether a live model picks the right dataset. The tests prove that the
 definitions are correct and enforced, not that the model uses them.
+
+## v6: Asking instead of guessing
+
+**Problem.** "Who were our best 2 customers last month?" has no single answer. In the demo
+data, net revenue, gross sales and order count each give a different pair of customers. The
+agent picked one silently, and the user could not tell that a choice had been made.
+
+**The other side.** An agent that asks about everything is worse than none. So the goal is
+not "ask more" but "ask when the answer depends on it", and both mistakes are counted.
+
+**Solution, cheapest first**
+
+1. *Known vague words are data.* The definitions file lists them with their readings. The app
+   asks before any model call: no tokens, same behaviour every time, easy to test.
+2. *The model covers the rest.* Its reply is now one of three things: SQL, "cannot answer",
+   or "unclear" with 2 to 4 options. That needs no extra call.
+3. *Two questions at most,* then it answers with the likeliest reading or gives up.
+
+The pause is the same LangGraph mechanism as approval, so an answer can arrive tomorrow.
+
+**Dates.** Models are weak at calendar arithmetic, and a month that is a day short looks
+normal. Code now works out the dates, gives them to the model, and checks that the query
+used them. The usual slip, `BETWEEN '2026-06-01' AND '2026-06-30'`, loses nearly all of the
+last day. It is now flagged on the answer.
+
+**Decisions**
+
+- *Rules lean towards not asking.* If a rule misses a vague term the model can still raise it.
+  A needless question cannot be taken back.
+- *Answers and approvals are separate commands.* "Yes" to a question must never approve a
+  change. There is a test for exactly that.
+- *Dates are flagged, not blocked.* A user may have wanted something the rule misread.
+
+**Trade-offs.** The list of vague words needs care from someone who knows the business. "Last"
+always means complete periods, which the answer states, but some people mean "until now".
+
+**Bug found while building.** The first rule also matched "the best day for customers". A
+list of questions that must *not* trigger it caught that.
+
+**Not measured yet.** How often a live model asks needlessly or guesses. The evaluation
+reports both numbers once an API key is set.

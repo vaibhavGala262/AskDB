@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlglot.errors import SqlglotError
 from sqlglot.tokenizer_core import Token, TokenType
 
+from askkdb.clarify import Clarification
+
 ParamValue = str | int | float | bool | None
 
 
@@ -41,6 +43,11 @@ class SQLProposal(BaseModel):
     cannot_answer: str | None = Field(
         description="If this schema cannot answer the question, a short reason. Otherwise null."
     )
+    unclear: Clarification | None = Field(
+        default=None,
+        description="If the question has readings that would give different answers, "
+        "what to ask the user. Otherwise null.",
+    )
 
     @field_validator("sql", "cannot_answer")
     @classmethod
@@ -49,8 +56,9 @@ class SQLProposal(BaseModel):
 
     @model_validator(mode="after")
     def _is_consistent(self) -> Self:
-        if (self.sql is None) == (self.cannot_answer is None):
-            raise ValueError("give either sql or cannot_answer, not both and not neither")
+        given = [x for x in (self.sql, self.cannot_answer, self.unclear) if x is not None]
+        if len(given) != 1:
+            raise ValueError("give exactly one of sql, cannot_answer and unclear")
         names = [p.name for p in self.params]
         if len(names) != len(set(names)):
             raise ValueError("a parameter is defined twice")

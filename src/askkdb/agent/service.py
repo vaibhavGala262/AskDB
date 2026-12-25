@@ -1,4 +1,4 @@
-"""The agent as the rest of the app sees it: ask, then decide if needed."""
+"""The agent as the rest of the app sees it: ask, then answer or decide if needed."""
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -14,7 +14,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.types import Command
 
 from askkdb.agent.graph import Steps, build_graph
-from askkdb.agent.state import Outcome, PendingApproval, Status
+from askkdb.agent.state import Outcome, Status
 from askkdb.approvals import ApprovalStore
 from askkdb.config import DbRole, Settings
 from askkdb.llm.base import LLMClient
@@ -49,6 +49,16 @@ class Agent:
         state = {"question": clean_question(question), "actor": actor}
         return self._advance(run_id, state)
 
+    def answer(self, run_id: str, reply: str) -> Outcome:
+        """Answer the question a run is waiting on."""
+        snapshot = self._graph.get_state(self._config(run_id))
+        if snapshot.next == ("wait_for_answer",):
+            return self._advance(run_id, Command(resume=clean_question(reply)))
+        if snapshot.values.get("answered") and snapshot.next and not snapshot.interrupts:
+            # The answer was saved but the process stopped before finishing.
+            return self._advance(run_id, None)
+        raise UnknownRunError(f"Run {run_id} is not waiting for an answer.")
+
     def decide(self, run_id: str, *, approved: bool, actor: str) -> Outcome:
         """Approve or reject the change a run is waiting on.
 
@@ -75,13 +85,17 @@ class Agent:
 
     @staticmethod
     def _outcome(run_id: str, values: dict[str, Any]) -> Outcome:
-        waiting = values.get("__interrupt__")
+        interrupts = values.get("__interrupt__")
+        waiting: dict[str, Any] = {}
+        if interrupts and "approval_id" in interrupts[0].value:
+            waiting = {"status": Status.AWAITING_APPROVAL, "approval": interrupts[0].value}
+        elif interrupts:
+            waiting = {"status": Status.AWAITING_ANSWER, "clarification": interrupts[0].value}
         return Outcome.model_validate(
             {
                 **{k: v for k, v in values.items() if k in Outcome.model_fields},
+                **waiting,
                 "run_id": run_id,
-                "status": Status.AWAITING_APPROVAL if waiting else values["status"],
-                "approval": PendingApproval.model_validate(waiting[0].value) if waiting else None,
             }
         )
 

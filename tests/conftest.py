@@ -51,6 +51,12 @@ def proposal(sql: str | None, cannot_answer: str | None = None, **params: Any) -
     )
 
 
+def unclear(question: str, *options: str) -> str:
+    """A model reply that asks instead of answering."""
+    asked = {"question": question, "options": options}
+    return json.dumps({"sql": None, "params": [], "cannot_answer": None, "unclear": asked})
+
+
 def make_agent(
     settings: Settings,
     script: list[ScriptStep],

@@ -30,7 +30,7 @@ db_app = typer.Typer(no_args_is_help=True, help="Manage the demo database.")
 app.add_typer(db_app, name="db")
 console = Console()
 
-_COLOURS = {Status.ANSWERED: "green", Status.APPLIED: "green", Status.AWAITING_APPROVAL: "yellow"}
+_COLOURS = {Status.ANSWERED: "green", Status.APPLIED: "green"}
 
 
 @contextmanager
@@ -86,10 +86,32 @@ def _show(outcome: Outcome) -> None:
         _show_rows(outcome.result)
     if outcome.approval:
         _show_effects(outcome.approval)
+    if outcome.clarification:
+        console.print(f"[yellow]{escape(outcome.clarification.question)}[/yellow]")
+        for number, option in enumerate(outcome.clarification.options, start=1):
+            console.print(f"  {number}. {option}", markup=False)
     if outcome.message:
         colour = _COLOURS.get(outcome.status, "red")
         console.print(f"[{colour}]{escape(outcome.message)}[/{colour}]")
     console.print(f"[dim]run {outcome.run_id}, {outcome.spent.tokens} tokens[/dim]")
+
+
+def _converse(agent: Agent, outcome: Outcome, actor: str) -> None:
+    """Show an outcome and, at a terminal, carry on until the run is finished."""
+    _show(outcome)
+    while outcome.status is Status.AWAITING_ANSWER:
+        if not console.is_terminal:
+            console.print(f'Answer with: askkdb answer {outcome.run_id} "..."')
+            return
+        outcome = agent.answer(outcome.run_id, typer.prompt("A number, or your own words"))
+        _show(outcome)
+    if outcome.status is Status.AWAITING_APPROVAL:
+        if not console.is_terminal:
+            console.print(f"Approve with: askkdb approve {outcome.run_id}")
+            return
+        approved = typer.confirm("Make this change?", default=False)
+        outcome = agent.decide(outcome.run_id, approved=approved, actor=actor)
+        _show(outcome.model_copy(update={"sql": "", "params": [], "interpretation": []}))
 
 
 @app.command()
@@ -97,15 +119,14 @@ def ask(question: str) -> None:
     """Ask a question, or ask for a change."""
     actor = getpass.getuser()
     with _agent() as agent:
-        outcome = agent.ask(question, actor=actor)
-        _show(outcome)
-        if outcome.status is Status.AWAITING_APPROVAL:
-            if not console.is_terminal:
-                console.print(f"Approve with: askkdb approve {outcome.run_id}")
-                return
-            approved = typer.confirm("Make this change?", default=False)
-            outcome = agent.decide(outcome.run_id, approved=approved, actor=actor)
-            _show(outcome.model_copy(update={"sql": "", "params": [], "interpretation": []}))
+        _converse(agent, agent.ask(question, actor=actor), actor)
+
+
+@app.command()
+def answer(run_id: str, reply: str) -> None:
+    """Answer a question the agent asked: an option number or your own words."""
+    with _agent() as agent:
+        _converse(agent, agent.answer(run_id, reply), getpass.getuser())
 
 
 @app.command()
@@ -152,9 +173,7 @@ def run_eval(
             EVAL_DIR / "recordings", model_name(settings), build_client(settings) if live else None
         )
         agent = Agent(settings, llm, InMemorySaver())
-        outcomes = evaluate(
-            load_items(split), lambda q: agent.ask(q, actor="eval"), settings, delay_s=delay
-        )
+        outcomes = evaluate(load_items(split), agent, settings, delay_s=delay)
     table = Table("id", "ok", "tokens", "detail")
     for o in outcomes:
         # Failures on held-out questions stay hidden, so nobody tunes against them.
@@ -165,6 +184,12 @@ def run_eval(
     console.print(
         f"{correct}/{len(outcomes)} correct, {sum(o.tokens for o in outcomes)} tokens, "
         f"{llm.live_calls} live calls, model {llm.name}"
+    )
+    clear = [o for o in outcomes if not o.ambiguous]
+    ambiguous = [o for o in outcomes if o.ambiguous]
+    console.print(
+        f"Asked needlessly: {sum(o.asked for o in clear)}/{len(clear)}. "
+        f"Guessed when unclear: {sum(not o.asked for o in ambiguous)}/{len(ambiguous)}"
     )
     rungs = Counter(o.parse for o in outcomes if o.parse)
     console.print("Replies: " + ", ".join(f"{n} {rung}" for rung, n in rungs.most_common()))

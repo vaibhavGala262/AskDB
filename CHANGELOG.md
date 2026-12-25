@@ -2,6 +2,20 @@
 
 Each version is a git tag.
 
+## v6 - Asking instead of guessing
+
+**Added**
+- The agent asks when a question has several meanings. Answer with a number or in your own
+  words, at the prompt or later with `askkdb answer`. At most two questions per run.
+- `vague` terms in `semantic/shop.yaml`, such as "best customers". These are asked about
+  without calling the model.
+- Phrases like "last month" are turned into exact dates by code, and the answer warns if
+  the query used other dates. `ASKKDB_TIMEZONE` sets where a day starts.
+- Ambiguous questions in the evaluation, scored for asking needlessly and for guessing.
+
+**Changed**
+- The demo database adds keys and indexes after loading its rows, which is much faster.
+
 ## v5 - Business definitions
 
 **Added**
