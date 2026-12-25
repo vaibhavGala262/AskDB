@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT country, 100.0 * COUNT(*) FILTER (WHERE status = 'active') / NULLIF(COUNT(*), 0) AS active_share_percentage FROM customers GROUP BY country\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2278,
+    "output_tokens": 81
+  },
+  "latency_ms": 1433.098700013943
+}

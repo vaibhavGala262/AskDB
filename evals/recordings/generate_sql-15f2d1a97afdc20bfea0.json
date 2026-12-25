@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": \"I cannot perform database management operations such as TRUNCATE.\",\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2281,
+    "output_tokens": 51
+  },
+  "latency_ms": 1270.5249999999069
+}

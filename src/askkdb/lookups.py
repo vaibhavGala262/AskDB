@@ -18,8 +18,8 @@ from askkdb.db.executor import QueryError, check_cost, run_query
 from askkdb.db.introspect import SCHEMA, Table
 
 _MAX_VALUES = 30
-_MAX_VALUE_LENGTH = 60
-_TEXT_TYPES = ("text", "character", "varchar")
+MAX_VALUE_LENGTH = 60
+TEXT_TYPES = ("text", "character", "varchar")
 
 
 class Lookup(BaseModel):
@@ -64,7 +64,7 @@ def _sample(settings: Settings, table: Table, column: str) -> str | list[str]:
     known = {c.name: c for c in table.columns}
     if column not in known:
         return f"{table.name} has no column {column}."
-    if not known[column].type.startswith(_TEXT_TYPES):
+    if not known[column].type.startswith(TEXT_TYPES):
         return f"{column} is {known[column].type}; only text columns can be sampled."
     query = sql.SQL("SELECT DISTINCT {c} FROM {t} WHERE {c} IS NOT NULL ORDER BY 1 LIMIT {n}")
     try:
@@ -81,7 +81,7 @@ def _sample(settings: Settings, table: Table, column: str) -> str | list[str]:
     if len(rows) > _MAX_VALUES:
         # Names and other free text stay out of the prompt: private, and no use there.
         return f"{column} has more than {_MAX_VALUES} different values. Search it with ILIKE."
-    return [str(value)[:_MAX_VALUE_LENGTH] for (value,) in rows]
+    return [str(value)[:MAX_VALUE_LENGTH] for (value,) in rows]
 
 
 def look_up(

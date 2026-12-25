@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT status, COUNT(*) AS count FROM orders GROUP BY status\",\"params\":[],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2272,
+    "output_tokens": 34
+  },
+  "latency_ms": 1245.16500000027
+}

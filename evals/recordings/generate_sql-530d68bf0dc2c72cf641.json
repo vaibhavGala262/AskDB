@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT ROUND(100.0 * SUM(CASE WHEN r.order_id IS NOT NULL THEN 1 ELSE 0 END) / COUNT(o.order_id), 2) AS percentage FROM completed_order_values o LEFT JOIN (SELECT DISTINCT order_id FROM refunds) r ON o.order_id = r.order_id\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2275,
+    "output_tokens": 114
+  },
+  "latency_ms": 1943.3624999946915
+}

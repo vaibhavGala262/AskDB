@@ -43,6 +43,7 @@ from askkdb.db.introspect import (
     schema_fingerprint,
 )
 from askkdb.db.writes import StaleApprovalError, WritePlan, apply, find_receipt, preview
+from askkdb.filters import find_unmatched
 from askkdb.llm.base import LLMClient, Message
 from askkdb.llm.budget import BudgetedLLM, Spent
 from askkdb.llm.structured import complete_structured
@@ -240,10 +241,32 @@ class Steps:
             sql = semantics.expand(verdict.sql, verdict.tables)
         except PolicyViolationError as exc:
             return self._failed(state, Status.REFUSED, exc)
+        notes = []
+        attempts = state.get("attempts", [])
+        unmatched = find_unmatched(verdict.sql, _params(state), self.settings, semantics.tables)
+        if unmatched:
+            missing = "; ".join(dict.fromkeys(str(wanted) for wanted, _ in unmatched))
+            told = any(missing in attempt["problem"] for attempt in attempts)
+            if not told and len(attempts) < self.settings.max_repairs:
+                # The stored values travel as findings: marked as data, and never saved.
+                findings = [*state.get("findings", []), *(f.model_dump() for _, f in unmatched)]
+                problem = (
+                    f"{missing}. The lookup results list the stored values. Use the one the user "
+                    "means. If none of them is what the user means, repeat your SQL unchanged."
+                )
+                attempt = Attempt(sql=state["draft"], problem=problem)
+                return {
+                    "retry": True,
+                    "attempts": [*attempts, attempt.model_dump()],
+                    "findings": [f for n, f in enumerate(findings) if f not in findings[:n]],
+                }
+            # The user may really mean something that is not there. Answer, but say so.
+            notes.append(f"Check this: {missing}.")
         return {
             "sql": sql,
             "kind": verdict.kind.value,
             "interpretation": [
+                *notes,
                 *semantics.interpretation(_wording(state), verdict.tables),
                 *check_periods(self._periods(state), sql, [p.value for p in _params(state)]),
             ],

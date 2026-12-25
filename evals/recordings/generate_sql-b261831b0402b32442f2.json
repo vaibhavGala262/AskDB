@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT AVG(unit_price) AS average_price, COUNT(*) AS product_count FROM products WHERE category = :category AND is_active = true\",\"params\":[{\"name\":\"category\",\"value\":\"electronics\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2277,
+    "output_tokens": 62
+  },
+  "latency_ms": 1244.1464000148699
+}

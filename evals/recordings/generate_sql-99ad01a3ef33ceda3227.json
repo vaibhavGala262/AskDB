@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT country FROM customers GROUP BY country ORDER BY COUNT(*) FILTER (WHERE status = 'banned')::numeric / COUNT(*) DESC, COUNT(*) DESC LIMIT 1\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2274,
+    "output_tokens": 73
+  },
+  "latency_ms": 1251.4434999902733
+}

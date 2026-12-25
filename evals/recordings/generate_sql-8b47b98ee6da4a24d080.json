@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT SUM(net_amount) FROM completed_order_values WHERE completed_at >= CAST(:start AS timestamptz) AND completed_at < CAST(:end AS timestamptz)\",\n  \"params\": [\n    {\n      \"name\": \"start\",\n      \"value\": \"2026-06-01T00:00:00+00:00\"\n    },\n    {\n      \"name\": \"end\",\n      \"value\": \"2026-07-01T00:00:00+00:00\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2349,
+    "output_tokens": 177
+  },
+  "latency_ms": 1931.7058000015095
+}

@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(DISTINCT o1.customer_id) FROM orders o1 WHERE o1.ordered_at >= CAST(:apr_start AS timestamptz) AND o1.ordered_at < CAST(:apr_end AS timestamptz) AND EXISTS (SELECT 1 FROM orders o2 WHERE o2.customer_id = o1.customer_id AND o2.ordered_at >= CAST(:may_start AS timestamptz) AND o2.ordered_at < CAST(:may_end AS timestamptz))\",\n  \"params\": [\n    {\n      \"name\": \"apr_start\",\n      \"value\": \"2026-04-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"apr_end\",\n      \"value\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"may_start\",\n      \"value\": \"2026-05-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"may_end\",\n      \"value\": \"2026-06-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2284,
+    "output_tokens": 335
+  },
+  "latency_ms": 2740.9573999757413
+}

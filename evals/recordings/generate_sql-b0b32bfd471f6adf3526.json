@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT plan, SUM(monthly_price) FILTER (WHERE status = 'active') AS mrr FROM subscriptions GROUP BY plan\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2273,
+    "output_tokens": 65
+  },
+  "latency_ms": 942.8926999971736
+}

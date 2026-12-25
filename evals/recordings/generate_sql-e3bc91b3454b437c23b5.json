@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": \"The database schema does not store product costs, making it impossible to calculate profit margins.\",\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2340,
+    "output_tokens": 56
+  },
+  "latency_ms": 1338.0086999968626
+}

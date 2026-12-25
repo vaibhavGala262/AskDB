@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT DATE_TRUNC('quarter', created_at) AS quarter, COUNT(*) AS customer_count FROM customers WHERE created_at >= CAST(:start_date AS timestamptz) AND created_at < CAST(:end_date AS timestamptz) GROUP BY DATE_TRUNC('quarter', created_at) ORDER BY quarter\", \"params\": [{\"name\": \"start_date\", \"value\": \"2025-01-01T00:00:00Z\"}, {\"name\": \"end_date\", \"value\": \"2026-01-01T00:00:00Z\"}], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2279,
+    "output_tokens": 167
+  },
+  "latency_ms": 1438.9471000176854
+}

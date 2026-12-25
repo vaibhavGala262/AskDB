@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"WITH customer_revenue AS (SELECT c.country, c.customer_id, c.full_name, COALESCE(SUM(o.net_amount), 0) AS net_revenue FROM customers c LEFT JOIN completed_order_values o ON c.customer_id = o.customer_id GROUP BY c.country, c.customer_id, c.full_name), ranked_customers AS (SELECT country, full_name, net_revenue, ROW_NUMBER() OVER (PARTITION BY country ORDER BY net_revenue DESC, customer_id ASC) as rn FROM customer_revenue) SELECT country, full_name, net_revenue FROM ranked_customers WHERE rn = 1 ORDER BY country ASC\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2286,
+    "output_tokens": 191
+  },
+  "latency_ms": 1156.855400011409
+}

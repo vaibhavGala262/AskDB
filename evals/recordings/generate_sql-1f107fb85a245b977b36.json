@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT COUNT(*) FROM customers c WHERE c.status = 'inactive' AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = c.customer_id AND s.status = 'active')\",\"params\":[],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2274,
+    "output_tokens": 65
+  },
+  "latency_ms": 1192.0896999945398
+}

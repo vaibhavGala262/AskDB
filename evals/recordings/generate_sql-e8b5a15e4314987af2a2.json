@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"WITH monthly_revenue AS (SELECT date_trunc('month', completed_at) AS month_start, SUM(net_amount) AS net_rev FROM completed_order_values WHERE completed_at >= CAST(:start_date AS timestamptz) AND completed_at < CAST(:end_date AS timestamptz) GROUP BY 1), lagged_revenue AS (SELECT month_start, net_rev, LAG(net_rev, 1) OVER (ORDER BY month_start) AS prev_month_rev FROM monthly_revenue) SELECT month_start, net_rev - prev_month_rev AS revenue_change FROM lagged_revenue ORDER BY month_start;\",\n  \"params\": [\n    {\n      \"name\": \"start_date\",\n      \"value\": \"2026-02-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"end_date\",\n      \"value\": \"2026-07-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2297,
+    "output_tokens": 275
+  },
+  "latency_ms": 1351.8006000085734
+}

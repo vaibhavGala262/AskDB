@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT c.customer_id, c.full_name, c.country, c.status, c.created_at, SUM(s.monthly_price) AS mrr FROM customers c JOIN subscriptions s ON c.customer_id = s.customer_id WHERE s.status = 'active' GROUP BY c.customer_id, c.full_name, c.country, c.status, c.created_at ORDER BY mrr DESC LIMIT 1\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2292,
+    "output_tokens": 139
+  },
+  "latency_ms": 1040.7724999822676
+}

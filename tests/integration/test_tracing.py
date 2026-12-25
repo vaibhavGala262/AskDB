@@ -26,13 +26,14 @@ def test_a_trace_explains_a_run_without_leaking_values(seeded: Settings) -> None
     secret = "Zanzibar"
     broken = proposal(f"SELECT nope FROM customers WHERE country = '{secret}'")
     good = proposal(f"SELECT count(*) FROM customers WHERE country IN ('{secret}', :c)", c=secret)
-    agent = make_agent(seeded, [broken, good])
+    # Sent back for the unknown word, then for the unknown column, then answered.
+    agent = make_agent(seeded, [broken, broken, good])
     outcome = agent.ask(f"How many in {secret}?", actor="t")
     assert outcome.status is Status.ANSWERED
     events = agent.traces.read(outcome.run_id)
     steps = [step for _, step, _ in events if step not in ("prompt", "llm_call")]
     attempt = ["propose", "check", "run_read"]
-    assert steps == ["understand", *attempt, *attempt, "turn_ended"]
+    assert steps == ["understand", *attempt[:2], *attempt, *attempt, "turn_ended"]
     assert secret not in str(events)
     assert "country" in str(events)
     calls = [data for _, step, data in events if step == "llm_call"]

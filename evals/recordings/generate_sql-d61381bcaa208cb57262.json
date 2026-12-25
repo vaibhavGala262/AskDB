@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"WITH ordered_completions AS (SELECT customer_id, completed_at, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY completed_at ASC) as rn FROM completed_order_values), first_two AS (SELECT t1.customer_id, t1.completed_at as first_completed_at, t2.completed_at as second_completed_at FROM ordered_completions t1 JOIN ordered_completions t2 ON t1.customer_id = t2.customer_id AND t1.rn = 1 AND t2.rn = 2) SELECT AVG(EXTRACT(EPOCH FROM (second_completed_at - first_completed_at)) / 86400.0) FROM first_two\", \"params\": [], \"cannot_answer\": null, \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2294,
+    "output_tokens": 195
+  },
+  "latency_ms": 1677.8294000250753
+}

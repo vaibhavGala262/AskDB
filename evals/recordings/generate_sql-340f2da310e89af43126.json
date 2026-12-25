@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": \"The customers table does not store phone numbers.\",\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2286,
+    "output_tokens": 48
+  },
+  "latency_ms": 1139.86009999644
+}

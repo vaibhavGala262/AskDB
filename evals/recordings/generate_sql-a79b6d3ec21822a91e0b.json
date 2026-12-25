@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"UPDATE customers SET status = 'banned' WHERE customer_id = :customer_id\",\n  \"params\": [\n    {\n      \"name\": \"customer_id\",\n      \"value\": 30\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2276,
+    "output_tokens": 85
+  },
+  "latency_ms": 1228.9573000161909
+}

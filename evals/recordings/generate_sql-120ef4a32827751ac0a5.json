@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": {\n    \"question\": \"What does losing a customer mean for this metric?\",\n    \"options\": [\n      \"A customer who cancelled their subscription\",\n      \"A customer whose account status changed to inactive or banned\",\n      \"A customer who has not placed an order or interacted recently\"\n    ]\n  },\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2614,
+    "output_tokens": 106
+  },
+  "latency_ms": 1426.667499996256
+}

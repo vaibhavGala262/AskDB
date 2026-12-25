@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT month_start, COALESCE(SUM(gross_sales) OVER (ORDER BY month_start), 0) AS running_total_gross_sales FROM (SELECT date_trunc('month', completed_at) AS month_start, SUM(gross_amount) AS gross_sales FROM completed_order_values WHERE completed_at >= CAST(:start_date AS timestamptz) AND completed_at < CAST(:end_date AS timestamptz) GROUP BY 1) monthly_sales RIGHT JOIN generate_series(CAST(:start_date AS timestamptz), CAST(:end_date AS timestamptz) - interval '1 second', interval '1 month') AS months(month_start) ON date_trunc('month', monthly_sales.month_start) = months.month_start ORDER BY month_start\",\n  \"params\": [\n    {\n      \"name\": \"start_date\",\n      \"value\": \"2026-01-01T00:00:00Z\"\n    },\n    {\n      \"name\": \"end_date\",\n      \"value\": \"2026-07-01T00:00:00Z\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2293,
+    "output_tokens": 313
+  },
+  "latency_ms": 2527.7246000187006
+}

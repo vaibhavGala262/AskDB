@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":null,\"params\":[],\"cannot_answer\":null,\"unclear\":{\"question\":\"How would you like to measure which product is doing worst?\",\"options\":[\"Lowest total net revenue from sales\",\"Lowest total quantity sold\",\"Lowest number of orders containing the product\"]},\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2270,
+    "output_tokens": 59
+  },
+  "latency_ms": 1346.636900008889
+}

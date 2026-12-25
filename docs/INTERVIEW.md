@@ -9,7 +9,7 @@ fixes a failure I could reproduce in the one before. The rule that shaped it is 
 proposes, the application authorises and PostgreSQL enforces. So it stays safe even when the model
 is wrong or has been manipulated."
 
-## Five stories
+## Six stories
 
 Each follows problem, decision, solution, trade-off. Details are in [JOURNEY.md](../JOURNEY.md).
 
@@ -32,6 +32,12 @@ that always asks is annoying, so both mistakes are counted: asking needlessly an
 **5. The failure drill (v11).** Unit tests passed, then I killed a server under load. The proxy
 kept using an address that no longer existed, and every request failed. Fixing that and repeating
 the drill took a planned stop to zero failed requests.
+
+**6. The wrong answer that looked normal (v11.6).** Asked about "electronis" products, the agent said
+there are 0. There are 8. The SQL was valid, nothing failed, and no error handling could have caught
+it. Now code compares every text filter with the stored values. If nothing matches, the model gets
+the real values once. If it still means the missing word, the answer goes out with a note. *Trade-off:*
+one small extra query per text filter, and columns with many values, such as names, are not checked.
 
 ## Questions to expect
 
@@ -64,15 +70,16 @@ schemas, and tracing across services with OpenTelemetry.
 
 ## Be honest about
 
-- Accuracy is 78 of 80 on the *development* questions, up from 74 after one prompt change, with
-  one small model and one run each. The prompt was improved by looking at these same questions,
-  so the number flatters it. The held-out questions, never used for tuning, gave 42 of 42.
+- Accuracy is 80 of 80 on the *development* questions, up from 74 on the first run, with one small
+  model and one run each. The prompt was improved by looking at these same questions,
+  so the number flatters it. The held-out questions, never used for tuning, gave 42 of 42
+  with the v11.3 prompt. They have not been run again since.
 - That is not "100% accurate". With 42 questions, a true accuracy of about 92% could still give
   a perfect score by luck. The questions were also written for this project, on one schema,
   and are no harder than the development ones. They test for overfitting, not for difficulty.
 - On 35 harder questions the first run gave 26 right (74%). The scorer first said 24, because it
-  rejected two right answers for how they named the months. Nothing was unsafe, but some wrong
-  answers looked normal, which is the real weakness.
+  rejected two right answers for how they named the months. Fixes brought it to 31,
+  but by then I had studied the failures, so 26 is the fair number.
 - The load numbers come from one laptop and a scripted model with a fixed delay.
 - It has not been deployed to a cloud.
 - An outside review of the plan found the approval race, and AI tools helped write the code. Be

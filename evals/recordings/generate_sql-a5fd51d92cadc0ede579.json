@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": \"SELECT p.name, SUM(oi.quantity * oi.unit_price) AS total_value FROM products p JOIN order_items oi ON p.product_id = oi.product_id JOIN orders o ON oi.order_id = o.order_id WHERE o.status = 'completed' GROUP BY p.product_id, p.name ORDER BY total_value DESC LIMIT 3\",\"params\":[],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2292,
+    "output_tokens": 107
+  },
+  "latency_ms": 4320.865099987714
+}

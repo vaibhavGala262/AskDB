@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT country, COUNT(*) AS customer_count FROM customers GROUP BY country ORDER BY customer_count DESC, country ASC\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2272,
+    "output_tokens": 63
+  },
+  "latency_ms": 1148.2687999960035
+}

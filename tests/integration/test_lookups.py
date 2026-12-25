@@ -70,7 +70,7 @@ def test_large_schemas_are_listed_by_name(seeded: Settings, limit: int, shown: b
     agent = make_agent(seeded.model_copy(update={"max_schema_chars": limit}), llm)
     agent.ask("anything", actor="t")
     prompt = llm.requests[0].messages[0].content
-    assert ("ordered_at" in prompt) is shown
+    assert ("is_active" in prompt) is shown
     assert "TABLE orders" in prompt
 
 

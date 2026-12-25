@@ -2,6 +2,20 @@
 
 Each version is a git tag.
 
+## v11.6 - Words that are not in the data
+
+**Added**
+- Text filters are compared with the stored values. If nothing matches, the model gets the real
+  values once, and otherwise the answer carries a note.
+- Definitions for refunded money and for orders placed.
+
+**Changed**
+- Prompt rules for counting groups, for several conditions on one thing, and for when to ask.
+- Development questions went from 78 to 80 of 80, and hard ones from 26 to 31 of 35.
+
+**Removed**
+- Recordings made with the old prompt. The held-out ones can be replayed at tag v11.3.
+
 ## v11.5 - First hard result
 
 **Added**

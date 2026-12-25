@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM customers c WHERE c.country <> 'United States' AND EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = c.customer_id AND s.status = 'active' AND s.plan = 'pro') AND EXISTS (SELECT 1 FROM (SELECT customer_id, SUM(net_amount) AS net_rev FROM completed_order_values GROUP BY customer_id) co WHERE co.customer_id = c.customer_id AND co.net_rev > 1000)\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2288,
+    "output_tokens": 152
+  },
+  "latency_ms": 2091.5401999955066
+}

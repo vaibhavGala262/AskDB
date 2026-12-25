@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT SUM(c.net_amount) FROM completed_order_values c JOIN customers u ON c.customer_id = u.customer_id WHERE u.country = :country AND c.completed_at >= CAST(:start AS timestamptz) AND c.completed_at < CAST(:end AS timestamptz)\",\n  \"params\": [\n    {\n      \"name\": \"country\",\n      \"value\": \"Brazil\"\n    },\n    {\n      \"name\": \"start\",\n      \"value\": \"2026-04-01T00:00:00+00:00\"\n    },\n    {\n      \"name\": \"end\",\n      \"value\": \"2026-07-01T00:00:00+00:00\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2361,
+    "output_tokens": 228
+  },
+  "latency_ms": 2639.272799977334
+}

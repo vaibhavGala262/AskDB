@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": {\n    \"question\": \"What would you like to measure for Brazil last quarter?\",\n    \"options\": [\n      \"Net revenue\",\n      \"Gross sales\",\n      \"Orders placed\",\n      \"Active customers\"\n    ]\n  },\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2336,
+    "output_tokens": 92
+  },
+  "latency_ms": 1335.8212999883108
+}

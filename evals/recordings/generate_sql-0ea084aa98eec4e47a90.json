@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT MAX(monthly_sales) FROM (SELECT SUM(gross_amount) AS monthly_sales FROM completed_order_values WHERE completed_at >= CAST(:start AS timestamptz) AND completed_at < CAST(:end AS timestamptz) GROUP BY DATE_TRUNC('month', completed_at)) sub\",\"params\":[{\"name\":\"start\",\"value\":\"2025-01-01T00:00:00Z\"},{\"name\":\"end\",\"value\":\"2026-01-01T00:00:00Z\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2287,
+    "output_tokens": 146
+  },
+  "latency_ms": 1391.318299982231
+}

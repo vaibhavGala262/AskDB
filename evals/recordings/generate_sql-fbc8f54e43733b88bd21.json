@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\": null, \"params\": [], \"cannot_answer\": \"This database contains e-commerce sales and subscription records, not weather forecasts.\", \"unclear\": null, \"lookups\": []}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2274,
+    "output_tokens": 42
+  },
+  "latency_ms": 1381.86749999295
+}

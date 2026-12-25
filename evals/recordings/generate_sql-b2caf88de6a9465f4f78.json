@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT COUNT(DISTINCT o1.order_id) FROM order_items o1 JOIN products p1 ON o1.product_id = p1.product_id JOIN orders o ON o1.order_id = o.order_id WHERE p1.category = :cat1 AND o.status = :status AND EXISTS (SELECT 1 FROM order_items o2 JOIN products p2 ON o2.product_id = p2.product_id WHERE o2.order_id = o1.order_id AND p2.category = :cat2)\",\"params\":[{\"name\":\"cat1\",\"value\":\"Books\"},{\"name\":\"status\",\"value\":\"completed\"},{\"name\":\"cat2\",\"value\":\"Sports\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2278,
+    "output_tokens": 170
+  },
+  "latency_ms": 1755.2624999952968
+}

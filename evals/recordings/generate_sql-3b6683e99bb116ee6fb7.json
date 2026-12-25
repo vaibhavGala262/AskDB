@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT COUNT(*) FROM (SELECT o.customer_id FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' GROUP BY o.customer_id, o.order_id HAVING COUNT(DISTINCT oi.product_id) >= 3) t GROUP BY customer_id HAVING COUNT(*) >= 2\",\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2282,
+    "output_tokens": 119
+  },
+  "latency_ms": 4277.095299999928
+}

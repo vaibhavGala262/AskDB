@@ -6,7 +6,8 @@ datasets:
   completed_order_values:
     description: >-
       One row per completed order with its refunds already added up. Use this for any
-      revenue or order value question. Do not join refunds to it.
+      revenue or order value question, but not for questions about the refunds themselves.
+      Do not join refunds to it.
     sql: >-
       SELECT o.order_id, o.customer_id, o.completed_at,
              o.total_amount AS gross_amount,
@@ -43,6 +44,20 @@ metrics:
     words: [recurring revenue, monthly recurring revenue, MRR, subscription revenue]
     source: subscriptions
     expression: SUM(monthly_price) FILTER (WHERE status = 'active')
+  money_refunded:
+    meaning: >-
+      Money given back to customers. It counts in the period it was refunded, whenever the
+      order was completed.
+    words: [total refunded, amount refunded, refunded amount, money refunded]
+    source: refunds
+    expression: SUM(amount)
+    time_column: refunded_at
+  orders_placed:
+    meaning: Orders of any status, counted from when they were placed and not when completed.
+    words: [orders placed, placed orders]
+    source: orders
+    expression: COUNT(*)
+    time_column: ordered_at
   active_customers:
     meaning: Customers whose account status is active, whether or not they bought anything.
     words: [active customer, active customers]

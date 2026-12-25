@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT country, count(*) AS customer_count FROM customers WHERE country = ANY(ARRAY[:c1, :c2]) GROUP BY country\",\"params\":[{\"name\":\"c1\",\"value\":\"United Kingdom\"},{\"name\":\"c2\",\"value\":\"Germany\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2415,
+    "output_tokens": 69
+  },
+  "latency_ms": 1156.8565999914426
+}

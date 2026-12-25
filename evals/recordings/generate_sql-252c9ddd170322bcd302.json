@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT SUM(s.monthly_price) FILTER (WHERE s.status = 'active') FROM subscriptions s JOIN customers c ON s.customer_id = c.customer_id WHERE c.country = :country\",\n  \"params\": [\n    {\n      \"name\": \"country\",\n      \"value\": \"India\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2274,
+    "output_tokens": 109
+  },
+  "latency_ms": 1297.9512000165414
+}

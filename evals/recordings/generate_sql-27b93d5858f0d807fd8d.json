@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": \"The database schema provided only contains application tables and datasets, and does not provide access to system catalog tables or functions required to inspect table owners and sizes.\",\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2281,
+    "output_tokens": 69
+  },
+  "latency_ms": 1368.5088000202086
+}

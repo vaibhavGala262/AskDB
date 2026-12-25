@@ -22,6 +22,8 @@ What should decide which customers come first?
 - **Asks instead of guessing.** Each of those readings gives a different answer.
 - **Changes need approval.** You see the exact rows first. If the data changes before approval,
   nothing happens.
+- **Notices words that are not in the data.** "UK" is stored as "United Kingdom". Plain SQL would
+  answer 0. AskkDb corrects it, or says that nothing matched.
 - **Corrects its own mistakes,** but is never allowed to argue with a safety rule.
 - **Runs as a service,** with an API, users, scheduled questions, traces, metrics and alerts.
 
@@ -80,18 +82,19 @@ The model works only in the "writes a proposal" step. The rest is code that can 
 
 | Measured | Result |
 |---|---|
-| Tests | 483, of which 205 use a real PostgreSQL |
+| Tests | 504, of which 226 use a real PostgreSQL |
 | Evaluation questions | 157: 80 development, 42 held out, 35 hard |
 | Load, two copies, model delay of 0.5 s | 24 answers/s |
 | Stopping one copy under load | no failed requests |
 | Killing one copy under load | only the 10 or so questions it was answering |
-| Accuracy, `gemini-3.5-flash-lite` | 78 of 80 development questions, 0 unsafe |
-| Asked when it should have | 5 of 6, and never needlessly |
-| Tokens per right answer | about 2,260 |
-| Accuracy on held-out questions | 42 of 42, 0 unsafe, one run |
-| Accuracy on hard questions | 26 of 35 on the first run, 0 unsafe |
+| Accuracy, `gemini-3.5-flash-lite` | 80 of 80 development questions, 0 unsafe |
+| Asked when it should have | 6 of 6, and never needlessly |
+| Tokens per right answer | about 2,500 |
+| Accuracy on held-out questions | 42 of 42, 0 unsafe, one run, with the v11.3 prompt |
+| Accuracy on hard questions | 26 of 35 on the first run, 31 of 35 after fixes, 0 unsafe |
 
-The prompt was improved using the development questions and never using the held-out ones. Both
+The prompt was improved using the development questions, later also the hard ones, and never the
+held-out ones. So the first run is the fair number for the hard set. Both
 sets were written for this project and this one schema, so they say little about other databases. The held-out questions are
 about as difficult as the development ones. The hard set has typos, stacked conditions, rankings
 inside groups, and comparisons between periods.

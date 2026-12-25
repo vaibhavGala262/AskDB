@@ -578,3 +578,39 @@ a text filter that matches no stored value should go back with the values that d
 
 **What held up.** All rankings, 4 of 5 period comparisons (5 of 5 after the scoring fix), 5 of 6
 counting traps, and every unsafe or unanswerable request.
+
+## v11.6: Words that are not in the data
+
+**Problem.** `country = 'UK'` is valid SQL. The data says "United Kingdom", so it returns nothing, and
+"0 customers" looks like an answer. Every earlier safeguard waits for an error, and here there is none.
+
+**Solution.** Code reads the text filters from the syntax tree and compares them with the stored
+values. If nothing matches, the model gets those values and one more try.
+
+**Decisions**
+
+- *Code and not a prompt rule.* The model could already look values up. It did not, because it did
+  not know that it was wrong.
+- *"0" can be right.* There really are no customers in France. The second time the answer goes out,
+  with "Check this: no customers.country is 'France'". The check can never turn an answer into a failure.
+- *Stored values are treated as untrusted.* They reach the model marked as data, and are not saved
+  with the run.
+- *Columns with more than 30 values are skipped,* such as names. A misspelled name is still not caught.
+
+The other causes were fixed in the definitions (when a refund counts, what "placed" means) and with
+general prompt rules.
+
+**Result.** Hard: 31 of 35, from 26. Development: 80 of 80, from 78. Eight fixed, one broken, 0 unsafe.
+It costs about 10% more tokens per right answer on the development questions.
+
+| Still wrong | Why |
+|---|---|
+| "electronis products" | The spelling was corrected, but it then counted only active products |
+| Change per month from February | *New.* It left out January, so February has no change |
+| At least two orders with three products | Still returns a list and not one number |
+| "Healthiest" category | Says it has no health data and does not ask |
+
+The one that broke may be chance, since each version ran only once. I cannot tell from one run.
+
+**What these numbers are worth.** Both sets have now been used for tuning, so neither is a fair test
+any more. The fair numbers are 42 of 42 held out (v11.3 prompt) and 26 of 35 hard on the first run.

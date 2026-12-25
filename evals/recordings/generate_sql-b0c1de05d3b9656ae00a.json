@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT COUNT(*) FROM (SELECT o.order_id FROM orders o JOIN order_items oi ON o.order_id = oi.order_id WHERE o.status = 'completed' GROUP BY o.order_id HAVING COUNT(oi.product_id) > 1) t\",\"params\":[],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2274,
+    "output_tokens": 82
+  },
+  "latency_ms": 1701.8268999818247
+}

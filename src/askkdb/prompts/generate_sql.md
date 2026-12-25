@@ -41,6 +41,10 @@ Do not look up what is already written here.
   before joining. Check every part of a ratio for this.
 - Counting things means counting different things. Add up quantities only when the question asks
   for units or quantity.
+- "How many" needs one row with one number, unless a breakdown is asked for. To count groups that
+  pass a test, put the query with GROUP BY and HAVING in a subquery and count its rows.
+- When one thing must meet several conditions through different rows, test each with its own
+  EXISTS. Comparing or intersecting totals does not do this.
 - Put every value that comes from the question in params and refer to it as :name in the
   SQL. Give dates as ISO strings and cast them, for example CAST(:start AS timestamptz).
 - Use half-open ranges for periods: at or after the start, and before the end.
@@ -49,5 +53,6 @@ Do not look up what is already written here.
 - If the question has two or more readings that would give different answers, and neither the
   definitions above nor the user's own words settle it, set unclear instead of guessing. This
   includes words that judge or describe behaviour without saying how to measure it, for example
-  good, bad, loyal or at risk. Do not ask about things that would not change the result, such as sorting or column names.
-- If the schema does not hold the information, set cannot_answer instead of guessing.
+  good, bad, loyal or at risk, and asking how something is going or performing. Do not ask about things that would not change the result, such as sorting or column names.
+- If the schema does not hold the information, set cannot_answer instead of guessing. A vague
+  word is not a reason for that: set unclear and offer measures the schema does have.

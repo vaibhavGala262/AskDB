@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": \"SELECT SUM(c.net_amount) FROM completed_order_values c WHERE EXISTS (SELECT 1 FROM order_items oi JOIN products p ON oi.product_id = p.product_id WHERE oi.order_id = c.order_id AND p.category = :category)\",\n  \"params\": [\n    {\n      \"name\": \"category\",\n      \"value\": \"Electronics\"\n    }\n  ],\n  \"cannot_answer\": null,\n  \"unclear\": null,\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2281,
+    "output_tokens": 126
+  },
+  "latency_ms": 1711.8961999949533
+}

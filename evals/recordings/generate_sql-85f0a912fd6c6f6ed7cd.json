@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"SELECT category, name, unit_price FROM (SELECT category, name, unit_price, DENSE_RANK() OVER (PARTITION BY category ORDER BY unit_price DESC) as rnk FROM products) t WHERE rnk = 2\",\"params\":[],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2275,
+    "output_tokens": 72
+  },
+  "latency_ms": 1638.1934999953955
+}

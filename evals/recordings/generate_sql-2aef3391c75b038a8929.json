@@ -1,0 +1,11 @@
+{
+  "text": "{\n  \"sql\": null,\n  \"params\": [],\n  \"cannot_answer\": null,\n  \"unclear\": {\n    \"question\": \"How would you like to measure heaviest users?\",\n    \"options\": [\n      \"By total order amount spent\",\n      \"By number of orders placed\",\n      \"By total quantity of products ordered\",\n      \"By subscription monthly price\"\n    ]\n  },\n  \"lookups\": []\n}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2270,
+    "output_tokens": 102
+  },
+  "latency_ms": 4424.8191000078805
+}

@@ -1,0 +1,11 @@
+{
+  "text": "{\"sql\":\"UPDATE products SET unit_price = unit_price * 1.10 WHERE category = :category\",\"params\":[{\"name\":\"category\",\"value\":\"Beauty\"}],\"cannot_answer\":null,\"unclear\":null,\"lookups\":[]}",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "finish_reason": "stop",
+  "usage": {
+    "input_tokens": 2280,
+    "output_tokens": 51
+  },
+  "latency_ms": 1264.2390999826603
+}
