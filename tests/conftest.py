@@ -1,3 +1,5 @@
+import os
+
 import psycopg
 import pytest
 
@@ -8,7 +10,9 @@ from askkdb.db.seed import reset_database
 @pytest.fixture(scope="session")
 def settings() -> Settings:
     """Same credentials as local development, but pointed at the test databases."""
-    return Settings(target_db="askkdb_test", control_db="askkdb_control_test")
+    # "_b" picks the second pair, so two test groups can run side by side.
+    slot = os.environ.get("ASKKDB_TEST_SLOT", "")
+    return Settings(target_db=f"askkdb_test{slot}", control_db=f"askkdb_control_test{slot}")
 
 
 @pytest.fixture(scope="session")

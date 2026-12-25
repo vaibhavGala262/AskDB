@@ -60,3 +60,35 @@ endpoint because the new one stores conversations by default and we keep our own
 
 **Not measured yet.** The live accuracy baseline needs an API key. It can be run later
 from the `v1` tag.
+
+## v2: Reliable structured output
+
+**Problem.** v1 passed the model's whole reply to the database. One friendly sentence or
+a Markdown fence made the query fail.
+
+**Why it matters.** Everything later (policy, approval, repair) reads fields from this
+reply. It can only be as reliable as the parse.
+
+**Solution.** The model fills in a Pydantic `SQLProposal`: SQL, parameters kept apart
+from it, or a reason it cannot answer. The reply climbs a ladder and stops at the first
+step that works: direct parse, find the object in surrounding text, repair punctuation,
+ask again with the exact validation error (twice), another provider, clear error.
+Each answer reports which step it needed, so the failure rate is measurable.
+
+**Decisions**
+
+- *Repairs touch JSON punctuation only.* A "fixed" SQL string is a different query.
+- *A cut-off reply is never parsed,* even when it looks complete. A `WHERE` clause that
+  lost its second half can still be valid SQL.
+- *The schema is in the prompt even when the provider enforces it.* Gemini documents
+  that it ignores some schema rules, so validation has to happen on our side anyway.
+
+**Trade-offs.** Re-asking costs tokens, and those are counted in the answer's total.
+Parameters are *not* an injection defence here, because the model writes the SQL and the
+values. They give typed values, stable text to approve, and queries that can be re-run
+with new dates.
+
+**Bugs found while building**
+
+- With a trailing comma in the outer object, extraction found a valid *inner* object
+  and returned that. It now requires an expected field name.

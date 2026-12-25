@@ -22,6 +22,15 @@ def build_client(settings: Settings, provider: str | None = None) -> LLMClient:
     raise ValueError(f"unknown provider '{provider}'")
 
 
+def build_fallback(settings: Settings) -> LLMClient | None:
+    """The other provider, if it has a key."""
+    if settings.llm_provider == "gemini" and settings.groq_api_key:
+        return build_client(settings, "groq")
+    if settings.llm_provider == "groq" and settings.gemini_api_key:
+        return build_client(settings, "gemini")
+    return None
+
+
 def model_name(settings: Settings, provider: str | None = None) -> str:
     """The client's name, without needing its API key."""
     provider = provider or settings.llm_provider

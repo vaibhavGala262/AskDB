@@ -75,7 +75,7 @@ def test_question_ids_are_unique() -> None:
 def test_query_roles_cannot_connect_to_the_control_database(
     settings: Settings, role: DbRole
 ) -> None:
-    conninfo = psycopg.conninfo.make_conninfo(settings.conninfo(role), dbname="askkdb_control_test")
+    conninfo = psycopg.conninfo.make_conninfo(settings.conninfo(role), dbname=settings.control_db)
     with pytest.raises(psycopg.OperationalError, match="permission denied"):
         psycopg.connect(conninfo)
 

@@ -1,5 +1,6 @@
 """Command line entry point."""
 
+from collections import Counter
 from typing import Annotated
 
 import typer
@@ -13,8 +14,9 @@ from askkdb.db.executor import QueryError, QueryResult
 from askkdb.db.seed import reset_database
 from askkdb.evaluation import EVAL_DIR, evaluate, load_items
 from askkdb.llm.base import LLMError
-from askkdb.llm.factory import build_client, model_name
+from askkdb.llm.factory import build_client, build_fallback, model_name
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
+from askkdb.pipeline import UnanswerableError
 from askkdb.pipeline import ask as run_pipeline
 
 app = typer.Typer(no_args_is_help=True, help="Ask a database questions in plain English.")
@@ -40,11 +42,15 @@ def ask(question: str) -> None:
     """Ask one question."""
     settings = get_settings()
     try:
-        answer = run_pipeline(question, build_client(settings), settings)
-    except (LLMError, QueryError) as exc:
+        answer = run_pipeline(
+            question, build_client(settings), settings, fallback=build_fallback(settings)
+        )
+    except (LLMError, QueryError, UnanswerableError) as exc:
         console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
     console.print(Syntax(answer.sql, "sql", word_wrap=True))
+    if answer.params:
+        console.print(", ".join(f"{p.name} = {p.value!r}" for p in answer.params), markup=False)
     _print_result(answer.result)
     console.print(f"[dim]{answer.usage.total} tokens[/dim]")
 
@@ -78,6 +84,8 @@ def run_eval(
         f"{correct}/{len(outcomes)} correct, {sum(o.tokens for o in outcomes)} tokens, "
         f"{llm.live_calls} live calls, model {llm.name}"
     )
+    rungs = Counter(o.parse for o in outcomes if o.parse)
+    console.print("Replies: " + ", ".join(f"{n} {rung}" for rung, n in rungs.most_common()))
 
 
 @db_app.command("reset")

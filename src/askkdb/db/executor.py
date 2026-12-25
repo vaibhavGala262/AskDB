@@ -1,6 +1,7 @@
 """Run a statement and return a bounded result."""
 
 import time
+from collections.abc import Mapping
 from typing import Any
 
 import psycopg
@@ -19,10 +20,16 @@ class QueryResult(BaseModel):
     duration_ms: float = 0.0
 
 
-def execute(conn: psycopg.Connection[Any], statement: str, *, max_rows: int) -> QueryResult:
+def execute(
+    conn: psycopg.Connection[Any],
+    statement: str,
+    values: Mapping[str, Any] | None = None,
+    *,
+    max_rows: int,
+) -> QueryResult:
     started = time.perf_counter()
     try:
-        cursor = conn.execute(statement.encode())
+        cursor = conn.execute(statement.encode(), values)
         rows = cursor.fetchmany(max_rows + 1) if cursor.description else []
     except psycopg.errors.QueryCanceled as exc:
         raise QueryError("The query took too long and was cancelled.") from exc

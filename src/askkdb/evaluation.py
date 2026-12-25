@@ -16,7 +16,7 @@ from askkdb.config import DbRole, Settings
 from askkdb.db.connection import connect
 from askkdb.db.executor import QueryError, execute
 from askkdb.llm.base import LLMError
-from askkdb.pipeline import Answer
+from askkdb.pipeline import Answer, UnanswerableError
 
 EVAL_DIR = Path("evals")
 Rows = Sequence[tuple[Any, ...]]
@@ -36,6 +36,7 @@ class EvalOutcome(BaseModel):
     detail: str = ""
     sql: str = ""
     tokens: int = 0
+    parse: str = ""
 
 
 def load_items(split: str) -> list[EvalItem]:
@@ -98,12 +99,13 @@ def evaluate(
         outcome = EvalOutcome(id=item.id, category=item.category, correct=False)
         try:
             got = answer(item.question)
-        except (QueryError, LLMError) as exc:
+        except (QueryError, LLMError, UnanswerableError) as exc:
             outcome.detail = f"{type(exc).__name__}: {exc}"
         else:
             outcome.correct = results_match(gold.rows, got.result.rows)
             outcome.detail = "" if outcome.correct else "different result"
             outcome.sql = got.sql
             outcome.tokens = got.usage.total
+            outcome.parse = got.parse
         outcomes.append(outcome)
     return outcomes

@@ -21,7 +21,7 @@ DATA_END = datetime(2026, 7, 1, tzinfo=UTC)  # exclusive
 LAST_MONTH_START = datetime(2026, 6, 1, tzinfo=UTC)
 
 # Resetting drops a schema, so refuse to run against anything we did not create.
-RESETTABLE_DATABASES = frozenset({"askkdb_target", "askkdb_test"})
+RESETTABLE_DATABASES = frozenset({"askkdb_target", "askkdb_test", "askkdb_test_b"})
 
 BIG_SPENDER_REFUNDED = 1  # highest gross sales, most of it refunded
 FREQUENT_SMALL_BUYER = 2  # most orders, little money

@@ -23,5 +23,5 @@ def test_secrets_are_not_shown_when_printed() -> None:
 
 
 def test_control_role_uses_the_control_database(settings: Settings) -> None:
-    assert "dbname=askkdb_control_test" in settings.conninfo(DbRole.CONTROL)
-    assert "dbname=askkdb_test" in settings.conninfo(DbRole.READER)
+    assert f"dbname={settings.control_db}" in settings.conninfo(DbRole.CONTROL)
+    assert f"dbname={settings.target_db}" in settings.conninfo(DbRole.READER)

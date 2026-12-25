@@ -13,15 +13,19 @@ CREATE ROLE askkdb_reader  LOGIN PASSWORD :'reader_pw'  NOSUPERUSER NOCREATEDB N
 CREATE ROLE askkdb_writer  LOGIN PASSWORD :'writer_pw'  NOSUPERUSER NOCREATEDB NOCREATEROLE;
 CREATE ROLE askkdb_control LOGIN PASSWORD :'control_pw' NOSUPERUSER NOCREATEDB NOCREATEROLE;
 
--- Business data. The _test copy lets the test suite commit and reset freely.
+-- Business data. The _test copies let tests commit and reset freely; there are two
+-- so that two groups of tests can run at the same time.
 CREATE DATABASE askkdb_target OWNER askkdb_owner;
 CREATE DATABASE askkdb_test   OWNER askkdb_owner;
+CREATE DATABASE askkdb_test_b OWNER askkdb_owner;
 
 -- The agent's own state: checkpoints, approvals, traces. The query roles
 -- cannot even connect here, so generated SQL can never read it.
-CREATE DATABASE askkdb_control      OWNER askkdb_control;
-CREATE DATABASE askkdb_control_test OWNER askkdb_control;
+CREATE DATABASE askkdb_control        OWNER askkdb_control;
+CREATE DATABASE askkdb_control_test   OWNER askkdb_control;
+CREATE DATABASE askkdb_control_test_b OWNER askkdb_control;
 
-REVOKE CONNECT ON DATABASE askkdb_target, askkdb_test, askkdb_control, askkdb_control_test FROM PUBLIC;
-GRANT CONNECT ON DATABASE askkdb_target, askkdb_test TO askkdb_reader, askkdb_writer;
+REVOKE CONNECT ON DATABASE askkdb_target, askkdb_test, askkdb_test_b,
+  askkdb_control, askkdb_control_test, askkdb_control_test_b FROM PUBLIC;
+GRANT CONNECT ON DATABASE askkdb_target, askkdb_test, askkdb_test_b TO askkdb_reader, askkdb_writer;
 SQL

@@ -2,6 +2,21 @@
 
 Each version is a git tag.
 
+## v2 - Reliable structured output
+
+**Added**
+- `SQLProposal` with separate parameters and a way to say "this data cannot answer that".
+- Parse ladder with re-asking and a fallback provider.
+- `askkdb eval` reports how much help each reply needed.
+
+**Changed**
+- Values from the question are bound by the driver instead of written into the SQL.
+- Tests run in two groups against separate databases. Recreate the container with
+  `docker compose down -v` when upgrading from v1.
+
+**Removed**
+- Running the model's raw reply as SQL.
+
 ## v1 - Naive pipeline
 
 **Added**

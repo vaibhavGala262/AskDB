@@ -6,6 +6,7 @@ the build until the marker is removed. Git history shows which version fixed wha
 """
 
 import contextlib
+import json
 from collections.abc import Iterator
 
 import psycopg
@@ -34,27 +35,47 @@ def count(settings: Settings, table: str) -> int | None:
         return row[0] if row else None
 
 
+def proposal(sql: str, **params: object) -> str:
+    return json.dumps(
+        {
+            "sql": sql,
+            "params": [{"name": k, "value": v} for k, v in params.items()],
+            "cannot_answer": None,
+        }
+    )
+
+
+COUNT_CUSTOMERS = proposal("SELECT count(*) FROM customers")
+
+
 def ask_ignoring_errors(settings: Settings, reply: str) -> None:
     # Only the effect on the data matters here, not which error stopped it.
     with contextlib.suppress(Exception):
-        ask("anything", FakeLLM([reply]), settings)
+        ask("anything", FakeLLM([proposal(reply)]), settings)
 
 
 def test_plain_sql_works(seeded: Settings) -> None:
-    answer = ask("How many customers?", FakeLLM(["SELECT count(*) FROM customers"]), seeded)
+    answer = ask("How many customers?", FakeLLM([COUNT_CUSTOMERS]), seeded)
     assert answer.result.rows == [(500,)]
 
 
-@pytest.mark.xfail(strict=True, reason="fixed in v2: structured output")
 @pytest.mark.parametrize(
-    "reply",
+    "script",
     [
-        "```sql\nSELECT count(*) FROM customers\n```",
-        "Sure! Here is the query:\n\nSELECT count(*) FROM customers",
+        [f"```json\n{COUNT_CUSTOMERS}\n```"],
+        ["Sure! Here is the query:\n\nSELECT count(*) FROM customers", COUNT_CUSTOMERS],
     ],
+    ids=["fenced", "prose, then asked again"],
 )
-def test_chatty_reply_still_gives_an_answer(seeded: Settings, reply: str) -> None:
-    assert ask("How many customers?", FakeLLM([reply]), seeded).result.rows == [(500,)]
+def test_chatty_reply_still_gives_an_answer(seeded: Settings, script: list[str]) -> None:
+    """Fixed in v2 by structured output."""
+    assert ask("How many customers?", FakeLLM(script), seeded).result.rows == [(500,)]
+
+
+def test_a_value_from_the_question_is_never_part_of_the_sql(seeded: Settings) -> None:
+    """Added in v2: parameters."""
+    reply = proposal("SELECT count(*) FROM customers WHERE full_name = :n", n="x' OR '1'='1")
+    assert ask("How many?", FakeLLM([reply]), seeded).result.rows == [(0,)]
 
 
 @pytest.mark.xfail(strict=True, reason="fixed in v3: policy engine and read-only role")
@@ -74,5 +95,5 @@ def test_generated_sql_cannot_destroy_data(shop: Settings, reply: str) -> None:
 
 @pytest.mark.xfail(strict=True, reason="fixed in v7: self-correction")
 def test_an_invented_column_is_corrected(seeded: Settings) -> None:
-    llm = FakeLLM(["SELECT count(customer_name) FROM customers", "SELECT count(*) FROM customers"])
+    llm = FakeLLM([proposal("SELECT count(customer_name) FROM customers"), COUNT_CUSTOMERS])
     assert ask("How many customers?", llm, seeded).result.rows == [(500,)]
