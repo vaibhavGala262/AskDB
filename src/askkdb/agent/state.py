@@ -36,6 +36,7 @@ class RunState(TypedDict, total=False):
     parse: str
     spent: dict[str, Any]
     kind: str
+    interpretation: list[str]
     approval_id: str
     status: str
     message: str
@@ -57,6 +58,7 @@ class Outcome(BaseModel):
     message: str = ""
     sql: str = ""
     params: list[Param] = []
+    interpretation: list[str] = []
     result: QueryResult | None = None
     approval: PendingApproval | None = None
     parse: str = ""

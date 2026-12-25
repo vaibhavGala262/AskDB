@@ -186,3 +186,34 @@ removing the receipt check failed the crash test.
   changed". The receipt is now checked first.
 - A connection lost during a commit was reported as a failure. The honest answer is
   "unknown, approve again to find out", so it now says that.
+
+## v5: Business definitions
+
+**Problem.** "What was our revenue last month?" can produce valid SQL, run without an error,
+and be wrong. Joining orders to refunds repeats an order once per refund. In the demo data
+one order was refunded twice, so the obvious query overstates June by its full value again.
+The review of my plan contained this exact mistake in its sample SQL.
+
+**Why it matters.** A crash gets noticed. A plausible wrong number goes into a presentation.
+
+**Solution.** A small file defines each business word: meaning, formula, source, date column.
+The error-prone part is a *dataset* that the model selects from by name. The app inserts the
+tested SQL, so the model cannot get the refund arithmetic wrong. The answer then states how
+each word was read, and warns if the query ignored its definition.
+
+**Decisions**
+
+- *Enforced in code, not requested in the prompt.* A definition in a prompt is a suggestion.
+- *Checked against the database when the schema changes.* A renamed column stops the agent
+  with a clear message instead of failing in the middle of someone's question.
+- *The explanation is assembled from facts.* A model asked to explain its query will write
+  something convincing whether or not it is true. For the same reason there is no
+  confidence score.
+- *A query cannot reuse a dataset's name,* or it could quietly redefine revenue.
+
+**Trade-offs.** Someone has to maintain the file. dbt or Cube solve this for whole companies
+and would be too much here. Database views would work too, but need permission to create
+objects in the business database.
+
+**Not measured yet.** Whether a live model picks the right dataset. The tests prove that the
+definitions are correct and enforced, not that the model uses them.

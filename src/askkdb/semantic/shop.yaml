@@ -1,0 +1,50 @@
+# What business words mean in this database. One definition, used by every question.
+
+# Building blocks with the easy-to-get-wrong parts already done. The model queries these
+# by name like a table; the app inserts the SQL.
+datasets:
+  completed_order_values:
+    description: >-
+      One row per completed order with its refunds already added up. Use this for any
+      revenue or order value question. Do not join refunds to it.
+    sql: >-
+      SELECT o.order_id, o.customer_id, o.completed_at,
+             o.total_amount AS gross_amount,
+             COALESCE(r.refunded, 0) AS refunded_amount,
+             o.total_amount - COALESCE(r.refunded, 0) AS net_amount
+      FROM orders AS o
+      LEFT JOIN (SELECT order_id, SUM(amount) AS refunded FROM refunds GROUP BY order_id) AS r
+        ON r.order_id = o.order_id
+      WHERE o.status = 'completed'
+
+metrics:
+  net_revenue:
+    meaning: >-
+      Value of completed orders minus their refunds. A refund counts in the period the
+      order was completed, not when the money went back. Subscriptions are not included.
+    words: [revenue, net revenue, sales, net sales, turnover, income]
+    source: completed_order_values
+    expression: SUM(net_amount)
+    time_column: completed_at
+  gross_sales:
+    meaning: Value of completed orders before refunds.
+    words: [gross sales, gross revenue, gross order value]
+    source: completed_order_values
+    expression: SUM(gross_amount)
+    time_column: completed_at
+  average_order_value:
+    meaning: Average value of a completed order before refunds.
+    words: [average order value, average value of an order, AOV]
+    source: completed_order_values
+    expression: AVG(gross_amount)
+    time_column: completed_at
+  recurring_revenue:
+    meaning: Total monthly price of subscriptions that are active now.
+    words: [recurring revenue, monthly recurring revenue, MRR, subscription revenue]
+    source: subscriptions
+    expression: SUM(monthly_price) FILTER (WHERE status = 'active')
+  active_customers:
+    meaning: Customers whose account status is active, whether or not they bought anything.
+    words: [active customer, active customers]
+    source: customers
+    expression: COUNT(*) FILTER (WHERE status = 'active')

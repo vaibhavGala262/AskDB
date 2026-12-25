@@ -33,6 +33,7 @@ from askkdb.llm.budget import BudgetedLLM, Spent
 from askkdb.llm.structured import complete_structured
 from askkdb.proposal import Param, SQLProposal, bind
 from askkdb.safety.policy import POLICY_VERSION, Kind, PolicyViolationError, review
+from askkdb.semantic.layer import Definitions, SemanticLayer
 
 # Approval ids are derived from the run id, so repeating a step reuses the same one.
 _APPROVAL_NAMESPACE = UUID("6f0b1c52-6f5e-4f0b-9a39-0d1f6f3f7a11")
@@ -58,16 +59,32 @@ class Steps:
     llm: LLMClient
     fallback: LLMClient | None
     approvals: ApprovalStore
+    definitions: Definitions
     now: Callable[[], datetime]
+    _checked: tuple[str, SemanticLayer] | None = None
 
     def _tables(self) -> dict[str, Table]:
         with connect(self.settings, DbRole.READER) as conn:
             return read_schema(conn)
 
+    def _semantics(self) -> SemanticLayer:
+        """The definitions, checked again only when the schema has changed."""
+        with connect(self.settings, DbRole.READER) as conn:
+            tables = read_schema(conn)
+            fingerprint = schema_fingerprint(tables)
+            if self._checked is None or self._checked[0] != fingerprint:
+                layer = SemanticLayer.bind(self.definitions, tables, conn)
+                self._checked = (fingerprint, layer)
+            return self._checked[1]
+
     def propose(self, state: RunState) -> Update:
         spent = Spent.model_validate(state.get("spent", {}))
+        semantics = self._semantics()
         system = load_prompt("generate_sql").format(
-            today=self.settings.reference_date.isoformat(), schema=render_schema(self._tables())
+            today=self.settings.reference_date.isoformat(),
+            schema=render_schema(semantics.tables),
+            datasets=render_schema(semantics.datasets),
+            definitions=semantics.render(),
         )
         reply = complete_structured(
             BudgetedLLM(self.llm, self.settings, spent),
@@ -89,11 +106,20 @@ class Steps:
         }
 
     def check(self, state: RunState) -> Update:
+        semantics = self._semantics()
         try:
-            verdict = review(state["sql"], self._tables())
+            verdict = review(state["sql"], semantics.queryable)
+            if verdict.kind is Kind.WRITE:
+                # Datasets are for reading, so a change may only name real tables.
+                review(state["sql"], semantics.tables)
+            sql = semantics.expand(verdict.sql, verdict.tables)
         except PolicyViolationError as exc:
             return _end(Status.REFUSED, exc)
-        return {"sql": verdict.sql, "kind": verdict.kind.value}
+        return {
+            "sql": sql,
+            "kind": verdict.kind.value,
+            "interpretation": semantics.interpretation(state["question"], verdict.tables),
+        }
 
     def run_read(self, state: RunState) -> Update:
         statement, values = bind(state["sql"], _params(state))

@@ -2,6 +2,18 @@
 
 Each version is a git tag.
 
+## v5 - Business definitions
+
+**Added**
+- `semantic/shop.yaml`: what revenue, gross sales, MRR and similar words mean.
+- `completed_order_values`, a dataset with refunds already added up per order. The app
+  inserts its SQL.
+- Answers say how business words were read, and warn when a definition was not used.
+- 5 evaluation questions that use business words without explaining them.
+
+**Changed**
+- A query may no longer name a `WITH` part after a table or dataset.
+
 ## v4 - Human approval
 
 **Added**

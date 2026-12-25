@@ -47,6 +47,8 @@ ignore = ["S101", "SIM905"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S"]
+# Built from our own definitions file, and every string goes through the policy engine.
+"src/askkdb/semantic/layer.py" = ["S608"]
 "src/askkdb/db/seed.py" = ["S311"] # seeded pseudo-randomness is the point
 
 [tool.mypy]

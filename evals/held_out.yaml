@@ -41,3 +41,18 @@
   category: business
   question: What is the average value of a completed order?
   gold_sql: SELECT avg(total_amount) FROM shop.orders WHERE status = 'completed'
+- id: h-business-02
+  category: business
+  question: Show our revenue for April 2026 and for May 2026.
+  gold_sql: >
+    WITH r AS (SELECT order_id, sum(amount) AS refunded FROM shop.refunds GROUP BY order_id)
+    SELECT date_trunc('month', o.completed_at, 'UTC'), sum(o.total_amount - coalesce(r.refunded, 0))
+    FROM shop.orders o LEFT JOIN r USING (order_id)
+    WHERE o.status = 'completed' AND o.completed_at >= '2026-04-01T00:00Z'
+      AND o.completed_at < '2026-06-01T00:00Z' GROUP BY 1
+- id: h-business-03
+  category: business
+  question: What was the average order value in 2025?
+  gold_sql: >
+    SELECT avg(total_amount) FROM shop.orders WHERE status = 'completed'
+      AND completed_at >= '2025-01-01T00:00Z' AND completed_at < '2026-01-01T00:00Z'

@@ -80,6 +80,8 @@ def _show(outcome: Outcome) -> None:
         console.print(Syntax(outcome.sql, "sql", word_wrap=True))
     if outcome.params:
         console.print(", ".join(f"{p.name} = {p.value!r}" for p in outcome.params), markup=False)
+    for note in outcome.interpretation:
+        console.print(f"- {note}", markup=False)
     if outcome.result:
         _show_rows(outcome.result)
     if outcome.approval:
@@ -103,7 +105,7 @@ def ask(question: str) -> None:
                 return
             approved = typer.confirm("Make this change?", default=False)
             outcome = agent.decide(outcome.run_id, approved=approved, actor=actor)
-            _show(outcome.model_copy(update={"sql": "", "params": []}))
+            _show(outcome.model_copy(update={"sql": "", "params": [], "interpretation": []}))
 
 
 @app.command()

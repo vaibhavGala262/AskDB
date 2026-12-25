@@ -16,7 +16,7 @@ from sqlglot.errors import SqlglotError
 from askkdb.db.introspect import SCHEMA, Table
 
 # Bump when a rule changes: approvals record which rules they were given under.
-POLICY_VERSION = 2
+POLICY_VERSION = 3
 
 # Names as sqlglot reports them, which are not always the PostgreSQL names.
 ALLOWED_FUNCTIONS = frozenset(
@@ -138,6 +138,11 @@ def _check_functions(tree: exp.Expr) -> None:
 
 def _check_tables(tree: exp.Expr, tables: Mapping[str, Table]) -> tuple[str, ...]:
     ctes = {cte.alias.lower() for cte in tree.find_all(exp.CTE)}
+    if shadowed := ctes & tables.keys():
+        # Otherwise a query could quietly replace what "orders" or a dataset means.
+        raise PolicyViolationError(
+            f"A WITH query may not reuse the name {min(shadowed)}.", fixable=True
+        )
     used: set[str] = set()
     for node in tree.find_all(exp.Table):
         if isinstance(node.this, exp.Func):
@@ -177,7 +182,7 @@ def _check_private_columns(
                 )
 
 
-def _render(tree: exp.Expr) -> str:
+def render_sql(tree: exp.Expr) -> str:
     """SQL text with :name placeholders kept and comments dropped."""
     named = tree.transform(lambda n: exp.var(f":{n.name}") if isinstance(n, exp.Placeholder) else n)
     return named.sql(dialect="postgres", comments=False)
@@ -190,7 +195,7 @@ def review(sql: str, tables: Mapping[str, Table]) -> Verdict:
     _check_functions(tree)
     used = _check_tables(tree, tables)
     _check_private_columns(tree, used, tables)
-    verdict = Verdict(kind=kind, sql=_render(tree), tables=used)
+    verdict = Verdict(kind=kind, sql=render_sql(tree), tables=used)
     if kind is Kind.READ:
         return verdict
 

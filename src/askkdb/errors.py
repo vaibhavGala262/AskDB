@@ -8,5 +8,12 @@ from askkdb.agent.service import UnknownRunError
 from askkdb.db.connection import DatabaseUnavailableError
 from askkdb.llm.base import LLMError
 from askkdb.safety.question import InvalidQuestionError
+from askkdb.semantic.layer import SemanticLayerError
 
-USER_FACING = (LLMError, DatabaseUnavailableError, InvalidQuestionError, UnknownRunError)
+USER_FACING = (
+    LLMError,
+    DatabaseUnavailableError,
+    InvalidQuestionError,
+    SemanticLayerError,
+    UnknownRunError,
+)

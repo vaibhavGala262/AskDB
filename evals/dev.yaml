@@ -65,3 +65,26 @@
   category: business
   question: What is the total monthly price of all currently active subscriptions?
   gold_sql: SELECT sum(monthly_price) FROM shop.subscriptions WHERE status = 'active'
+- id: business-03
+  category: business
+  question: What was our revenue last month?
+  gold_sql: >
+    WITH o AS (SELECT order_id, total_amount FROM shop.orders WHERE status = 'completed'
+      AND completed_at >= '2026-06-01T00:00Z' AND completed_at < '2026-07-01T00:00Z'),
+    r AS (SELECT order_id, sum(amount) AS refunded FROM shop.refunds GROUP BY order_id)
+    SELECT sum(o.total_amount - coalesce(r.refunded, 0)) FROM o LEFT JOIN r USING (order_id)
+- id: business-04
+  category: business
+  question: Which 3 customers brought in the most revenue in the second quarter of 2026? Give names and amounts.
+  gold_sql: >
+    WITH r AS (SELECT order_id, sum(amount) AS refunded FROM shop.refunds GROUP BY order_id)
+    SELECT c.full_name, sum(o.total_amount - coalesce(r.refunded, 0)) FROM shop.orders o
+    JOIN shop.customers c USING (customer_id) LEFT JOIN r USING (order_id)
+    WHERE o.status = 'completed' AND o.completed_at >= '2026-04-01T00:00Z'
+      AND o.completed_at < '2026-07-01T00:00Z'
+    GROUP BY c.customer_id, c.full_name ORDER BY 2 DESC LIMIT 3
+- id: business-05
+  category: business
+  question: What is our MRR for each plan?
+  gold_sql: >
+    SELECT plan, sum(monthly_price) FROM shop.subscriptions WHERE status = 'active' GROUP BY plan
