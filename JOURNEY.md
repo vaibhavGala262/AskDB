@@ -135,3 +135,54 @@ separates them easily here, but a real database needs its own number.
   server-side cursor fixed it.
 - v1 held a database connection open during the model call, which would have exhausted
   the pool under load.
+
+## v4: Human approval
+
+**Problem.** People need to change data too. Asking "are you sure?" with `input()` has two
+faults. The pending question dies with the process, and "yes" approves a *statement* while
+what matters is its *effect*.
+
+**The race.** Preview says two customers will be deleted. Before anyone clicks approve, one
+of them becomes active and a different one becomes inactive. The statement still deletes
+two rows, but the wrong two. My first plan compared row counts and would have missed this.
+An outside review of the plan caught it.
+
+**Solution**
+
+1. *Preview* runs the statement, notes which rows it touched, rolls back, then records each
+   row's key and a hash of its contents. It follows foreign keys, so linked rows that would
+   vanish are listed as well.
+2. *Pause* with LangGraph's `interrupt()`. State is in PostgreSQL, so it survives a restart.
+3. *Apply* in one `REPEATABLE READ` transaction: write a receipt, measure again, compare
+   with what was approved, change, commit. Any difference undoes everything.
+
+**Why LangGraph now and not earlier.** v1 to v3 were straight lines and plain functions
+were better. Pausing for a person, for minutes, across processes, is the first problem that
+needs saved state.
+
+**Decisions**
+
+- *The receipt commits with the change.* A log in the control database could not do this:
+  a crash between the two commits would leave them disagreeing. The receipt's primary key
+  makes a second attempt fail harmlessly.
+- *Snapshot isolation, not row locks.* You cannot lock a row that does not match yet.
+- *Content hashes, not PostgreSQL's `xmin`.* A rewrite with identical values is not a change.
+- *Preview, pause and apply are separate steps.* LangGraph re-runs an interrupted step from
+  its start, so a step with a side effect before the pause would repeat it.
+- *Tables with triggers are refused.* A trigger can do anything, so it cannot be previewed.
+- *Query results are never saved in run state.* That would copy business data into a second
+  database. LangGraph's `UntrackedValue` keeps them in memory only.
+
+**Trade-offs.** A preview takes short locks and uses up id numbers. Changes are limited to
+100 rows. `now()` in a change can differ slightly between preview and apply.
+
+**How I know the tests work.** I broke each safeguard on purpose. Comparing only row counts
+failed three race tests, `READ COMMITTED` failed the "row appears after the check" test, and
+removing the receipt check failed the crash test.
+
+**Bugs found while building**
+
+- After a crash following the commit, a schema change made the retry report "nothing was
+  changed". The receipt is now checked first.
+- A connection lost during a commit was reported as a failure. The honest answer is
+  "unknown, approve again to find out", so it now says that.

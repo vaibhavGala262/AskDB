@@ -16,7 +16,7 @@ from sqlglot.errors import SqlglotError
 from askkdb.db.introspect import SCHEMA, Table
 
 # Bump when a rule changes: approvals record which rules they were given under.
-POLICY_VERSION = 1
+POLICY_VERSION = 2
 
 # Names as sqlglot reports them, which are not always the PostgreSQL names.
 ALLOWED_FUNCTIONS = frozenset(
@@ -41,6 +41,11 @@ ALLOWED_FUNCTIONS = frozenset(
 )
 
 _WRITES = (exp.Insert, exp.Update, exp.Delete)
+_ACTIONS: dict[type[exp.Expr], str] = {
+    exp.Insert: "added",
+    exp.Update: "changed",
+    exp.Delete: "deleted",
+}
 _NEVER_NESTED = (
     exp.DML,
     exp.DDL,
@@ -79,7 +84,11 @@ class Verdict(BaseModel):
     # text, means a quirk our parser reads differently from PostgreSQL cannot slip by.
     sql: str
     tables: tuple[str, ...]
+    # Set for writes only.
+    action: str = ""  # "added", "changed" or "deleted"
     target: str | None = None
+    target_alias: str | None = None
+    assigned_columns: tuple[str, ...] = ()
 
 
 def _parse(sql: str) -> exp.Expr:
@@ -181,10 +190,19 @@ def review(sql: str, tables: Mapping[str, Table]) -> Verdict:
     _check_functions(tree)
     used = _check_tables(tree, tables)
     _check_private_columns(tree, used, tables)
-    target = None
-    if kind is Kind.WRITE:
-        table = tree.this.find(exp.Table)
-        target = table.name.lower() if table else None
-        if target not in tables:
-            raise PolicyViolationError("The table to change could not be identified.")
-    return Verdict(kind=kind, sql=_render(tree), tables=used, target=target)
+    verdict = Verdict(kind=kind, sql=_render(tree), tables=used)
+    if kind is Kind.READ:
+        return verdict
+
+    table = tree.this.find(exp.Table)
+    if table is None or table.name.lower() not in tables:
+        raise PolicyViolationError("The table to change could not be identified.")
+    assignments = tree.expressions if isinstance(tree, exp.Update) else []
+    return verdict.model_copy(
+        update={
+            "action": _ACTIONS[type(tree)],
+            "target": table.name.lower(),
+            "target_alias": table.alias or None,
+            "assigned_columns": tuple(a.this.name.lower() for a in assignments),
+        }
+    )

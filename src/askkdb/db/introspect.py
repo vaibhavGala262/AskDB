@@ -1,5 +1,6 @@
 """Read the live schema from the database catalog."""
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -115,3 +116,9 @@ def read_schema(conn: psycopg.Connection[Any]) -> dict[str, Table]:
 
 def render_schema(tables: dict[str, Table]) -> str:
     return "\n\n".join(table.render() for table in tables.values())
+
+
+def schema_fingerprint(tables: dict[str, Table]) -> str:
+    """Changes whenever a table, column, type, key or permission changes."""
+    description = repr(sorted(tables.items()))
+    return hashlib.sha256(description.encode()).hexdigest()

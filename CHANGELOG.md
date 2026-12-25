@@ -2,6 +2,22 @@
 
 Each version is a git tag.
 
+## v4 - Human approval
+
+**Added**
+- `INSERT`, `UPDATE` and `DELETE`, each shown as a preview and applied only after approval.
+- `askkdb approve`, `reject` and `pending`. A waiting change survives a restart.
+- Previews list the exact rows, including rows in linked tables.
+- Write receipts, approval records with expiry, and a budget for each run.
+
+**Changed**
+- The pipeline is now a LangGraph graph with saved state in the control database.
+- Tests run on four workers with a database each. Recreate the container with
+  `docker compose down -v` when upgrading from v3.
+
+**Removed**
+- `pipeline.py`, replaced by `askkdb.agent`.
+
 ## v3 - Policy engine and limits
 
 **Added**

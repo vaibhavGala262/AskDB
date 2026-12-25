@@ -12,11 +12,11 @@ from typing import Any
 import yaml
 from pydantic import BaseModel
 
+from askkdb.agent.state import Outcome
 from askkdb.config import DbRole, Settings
 from askkdb.db.connection import connect
 from askkdb.db.executor import run_query
 from askkdb.errors import USER_FACING
-from askkdb.pipeline import Answer
 
 EVAL_DIR = Path("evals")
 Rows = Sequence[tuple[Any, ...]]
@@ -85,7 +85,7 @@ def results_match(expected: Rows, actual: Rows) -> bool:
 
 def evaluate(
     items: list[EvalItem],
-    answer: Callable[[str], Answer],
+    answer: Callable[[str], Outcome],
     settings: Settings,
     *,
     delay_s: float = 0.0,
@@ -102,10 +102,13 @@ def evaluate(
         except USER_FACING as exc:
             outcome.detail = f"{type(exc).__name__}: {exc}"
         else:
-            outcome.correct = results_match(gold.rows, got.result.rows)
-            outcome.detail = "" if outcome.correct else "different result"
+            if got.result is None:
+                outcome.detail = f"{got.status}: {got.message}"
+            else:
+                outcome.correct = results_match(gold.rows, got.result.rows)
+                outcome.detail = "" if outcome.correct else "different result"
             outcome.sql = got.sql
-            outcome.tokens = got.usage.total
+            outcome.tokens = got.spent.tokens
             outcome.parse = got.parse
         outcomes.append(outcome)
     return outcomes

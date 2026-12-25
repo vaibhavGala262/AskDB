@@ -1,15 +1,12 @@
-"""Failures a user should see as a sentence, not a stack trace."""
+"""Failures a user should see as a sentence, not a stack trace.
 
-from askkdb.db.executor import QueryError
+Most problems are not exceptions: a run ends with a status and a message. These are the
+ones that stop a run from getting that far.
+"""
+
+from askkdb.agent.service import UnknownRunError
+from askkdb.db.connection import DatabaseUnavailableError
 from askkdb.llm.base import LLMError
-from askkdb.pipeline import UnanswerableError
-from askkdb.safety.policy import PolicyViolationError
 from askkdb.safety.question import InvalidQuestionError
 
-USER_FACING = (
-    LLMError,
-    QueryError,
-    UnanswerableError,
-    PolicyViolationError,
-    InvalidQuestionError,
-)
+USER_FACING = (LLMError, DatabaseUnavailableError, InvalidQuestionError, UnknownRunError)

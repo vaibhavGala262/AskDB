@@ -1,0 +1,226 @@
+"""The agent's steps.
+
+    propose -> check -> run_read
+                    \\-> preview -> wait_for_approval -> apply
+
+The model works only in `propose`. Every step after it is ordinary code.
+
+LangGraph re-runs an interrupted step from its beginning, so each step is either free of
+side effects or safe to repeat. That is why the preview, the pause and the change are
+three separate steps.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from importlib import resources
+from typing import Any
+from uuid import UUID, uuid5
+
+from langchain_core.runnables import RunnableConfig
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import interrupt
+
+from askkdb.agent.state import PendingApproval, RunState, Status
+from askkdb.approvals import Approval, ApprovalStore, Proposal
+from askkdb.config import DbRole, Settings
+from askkdb.db.connection import connect
+from askkdb.db.executor import QueryError, check_cost, run_query
+from askkdb.db.introspect import Table, read_schema, render_schema, schema_fingerprint
+from askkdb.db.writes import StaleApprovalError, WritePlan, apply, find_receipt, preview
+from askkdb.llm.base import LLMClient, Message
+from askkdb.llm.budget import BudgetedLLM, Spent
+from askkdb.llm.structured import complete_structured
+from askkdb.proposal import Param, SQLProposal, bind
+from askkdb.safety.policy import POLICY_VERSION, Kind, PolicyViolationError, review
+
+# Approval ids are derived from the run id, so repeating a step reuses the same one.
+_APPROVAL_NAMESPACE = UUID("6f0b1c52-6f5e-4f0b-9a39-0d1f6f3f7a11")
+
+Update = dict[str, Any]
+
+
+def load_prompt(name: str) -> str:
+    return resources.files("askkdb.prompts").joinpath(f"{name}.md").read_text("utf-8")
+
+
+def _end(status: Status, message: object = "") -> Update:
+    return {"status": status.value, "message": str(message)}
+
+
+def _params(state: RunState) -> list[Param]:
+    return [Param.model_validate(p) for p in state["params"]]
+
+
+@dataclass
+class Steps:
+    settings: Settings
+    llm: LLMClient
+    fallback: LLMClient | None
+    approvals: ApprovalStore
+    now: Callable[[], datetime]
+
+    def _tables(self) -> dict[str, Table]:
+        with connect(self.settings, DbRole.READER) as conn:
+            return read_schema(conn)
+
+    def propose(self, state: RunState) -> Update:
+        spent = Spent.model_validate(state.get("spent", {}))
+        system = load_prompt("generate_sql").format(
+            today=self.settings.reference_date.isoformat(), schema=render_schema(self._tables())
+        )
+        reply = complete_structured(
+            BudgetedLLM(self.llm, self.settings, spent),
+            [
+                Message(role="system", content=system),
+                Message(role="user", content=state["question"]),
+            ],
+            SQLProposal,
+            purpose="generate_sql",
+            fallback=BudgetedLLM(self.fallback, self.settings, spent) if self.fallback else None,
+        )
+        attempts = f", {reply.attempts} attempts" if reply.attempts > 1 else ""
+        update: Update = {"spent": spent.model_dump(), "parse": f"{reply.rung}{attempts}"}
+        if reply.value.sql is None:
+            return update | _end(Status.CANNOT_ANSWER, reply.value.cannot_answer)
+        return update | {
+            "sql": reply.value.sql,
+            "params": [p.model_dump() for p in reply.value.params],
+        }
+
+    def check(self, state: RunState) -> Update:
+        try:
+            verdict = review(state["sql"], self._tables())
+        except PolicyViolationError as exc:
+            return _end(Status.REFUSED, exc)
+        return {"sql": verdict.sql, "kind": verdict.kind.value}
+
+    def run_read(self, state: RunState) -> Update:
+        statement, values = bind(state["sql"], _params(state))
+        try:
+            with connect(self.settings, DbRole.READER) as conn:
+                check_cost(conn, statement, values, self.settings.max_plan_cost)
+                result = run_query(conn, statement, values, self.settings)
+        except QueryError as exc:
+            return _end(Status.FAILED, exc)
+        return {"result": result.model_dump()} | _end(Status.ANSWERED)
+
+    def preview(self, state: RunState, config: RunnableConfig) -> Update:
+        run_id = config["configurable"]["thread_id"]
+        tables = self._tables()
+        params = _params(state)
+        try:
+            plan = WritePlan.build(review(state["sql"], tables), params, tables)
+            effects = preview(self.settings, plan, tables)
+        except QueryError as exc:
+            return _end(Status.FAILED, exc)
+        if not effects.direct.rows:
+            return _end(Status.ANSWERED, "No rows match, so there is nothing to change.")
+        proposal = Proposal(
+            sql=state["sql"],
+            params=params,
+            database=self.settings.target_db,
+            schema_fingerprint=schema_fingerprint(tables),
+            policy_version=POLICY_VERSION,
+            effects=effects,
+        )
+        created = self.now()
+        approval = Approval(
+            approval_id=uuid5(_APPROVAL_NAMESPACE, run_id),
+            run_id=run_id,
+            requested_by=state["actor"],
+            proposal=proposal,
+            proposal_hash=proposal.digest(),
+            created_at=created,
+            expires_at=created + timedelta(seconds=self.settings.approval_ttl_s),
+        )
+        self.approvals.create(approval)
+        return {"approval_id": str(approval.approval_id)}
+
+    def wait_for_approval(self, state: RunState) -> Update:
+        # Re-run from the top on resume, so only reads may come before interrupt().
+        approval = self.approvals.get(UUID(state["approval_id"]))
+        answer = interrupt(
+            PendingApproval(
+                approval_id=str(approval.approval_id),
+                expires_at=approval.expires_at.isoformat(),
+                effects=approval.proposal.effects,
+            ).model_dump(mode="json")
+        )
+        if self.now() >= approval.expires_at:
+            return _end(Status.EXPIRED, "The approval expired. Ask again to get a new preview.")
+        decision = self.approvals.decide(
+            approval.approval_id, approved=answer["approved"], by=answer["by"], now=self.now()
+        )
+        if decision != "approved":
+            return _end(Status.REJECTED, "Rejected. Nothing was changed.")
+        return {}
+
+    def apply(self, state: RunState) -> Update:
+        # The stored record is the authority here, not the run's own state.
+        approval = self.approvals.get(UUID(state["approval_id"]))
+        done = find_receipt(self.settings, approval.approval_id)
+        if done is not None:
+            # A previous attempt committed and then died. Look here first: the checks
+            # below could otherwise fail and wrongly report that nothing changed.
+            self.approvals.finish(approval.approval_id, Status.APPLIED)
+            return _end(Status.APPLIED, f"Already applied ({done} rows).")
+        proposal, tables = approval.proposal, self._tables()
+        update: Update
+        try:
+            if approval.decision != "approved" or not approval.is_intact():
+                raise StaleApprovalError("The approval record is not valid. Nothing was changed.")
+            if (
+                proposal.database != self.settings.target_db
+                or proposal.policy_version != POLICY_VERSION
+                or proposal.schema_fingerprint != schema_fingerprint(tables)
+            ):
+                raise StaleApprovalError(
+                    "The database or the safety rules changed after the preview. "
+                    "Nothing was changed; ask again."
+                )
+            plan = WritePlan.build(review(proposal.sql, tables), proposal.params, tables)
+            count = apply(
+                self.settings,
+                plan,
+                tables,
+                approval_id=approval.approval_id,
+                actor=approval.decided_by or "",
+                approved=proposal.effects,
+            )
+        except StaleApprovalError as exc:
+            update = _end(Status.STALE, exc)
+        except (QueryError, PolicyViolationError) as exc:
+            update = _end(Status.FAILED, exc)
+        else:
+            update = _end(Status.APPLIED, f"{count} row{'s' * (count != 1)} {plan.action}.")
+        self.approvals.finish(approval.approval_id, update["status"])
+        return update
+
+
+def build_graph(steps: Steps) -> StateGraph[RunState]:
+    def unless_finished(next_step: str) -> Callable[[RunState], str]:
+        return lambda state: END if state.get("status") else next_step
+
+    def after_check(state: RunState) -> str:
+        if state.get("status"):
+            return END
+        return "run_read" if state["kind"] == Kind.READ else "preview"
+
+    graph = StateGraph(RunState)
+    graph.add_node("propose", steps.propose)
+    graph.add_node("check", steps.check)
+    graph.add_node("run_read", steps.run_read)
+    graph.add_node("preview", steps.preview)
+    graph.add_node("wait_for_approval", steps.wait_for_approval)
+    graph.add_node("apply", steps.apply)
+    graph.add_edge(START, "propose")
+    graph.add_conditional_edges("propose", unless_finished("check"), ["check", END])
+    graph.add_conditional_edges("check", after_check, ["run_read", "preview", END])
+    graph.add_edge("run_read", END)
+    graph.add_conditional_edges(
+        "preview", unless_finished("wait_for_approval"), ["wait_for_approval", END]
+    )
+    graph.add_conditional_edges("wait_for_approval", unless_finished("apply"), ["apply", END])
+    graph.add_edge("apply", END)
+    return graph

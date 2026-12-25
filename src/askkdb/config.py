@@ -47,11 +47,18 @@ class Settings(BaseSettings):
     groq_model: str = "openai/gpt-oss-120b"
     llm_timeout_s: float = Field(default=30.0, gt=0)
 
+    # Hard ceilings for one question, however the agent loops.
+    max_llm_calls: int = Field(default=8, ge=1)
+    max_run_tokens: int = Field(default=30_000, ge=1)
+    max_run_seconds: float = Field(default=90.0, gt=0)
+
     connect_timeout_s: int = Field(default=5, ge=1)
     statement_timeout_ms: int = Field(default=5_000, ge=1)
     lock_timeout_ms: int = Field(default=1_000, ge=1)
     max_rows: int = Field(default=200, ge=1)
     max_result_bytes: int = Field(default=1_000_000, ge=1)
+    max_write_rows: int = Field(default=100, ge=1)
+    approval_ttl_s: int = Field(default=900, ge=1)
     # In planner units. Ordinary questions on the demo data cost under 500.
     max_plan_cost: float = Field(default=100_000, gt=0)
 

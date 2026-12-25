@@ -1,0 +1,63 @@
+"""What a run remembers between steps.
+
+Everything except `result` is saved to the control database after each step, so it is
+kept to plain JSON values. `result` holds business data and is deliberately not saved.
+"""
+
+from enum import StrEnum
+from typing import Annotated, Any, TypedDict
+
+from langgraph.channels import UntrackedValue
+from pydantic import BaseModel
+
+from askkdb.db.executor import QueryResult
+from askkdb.db.writes import Effects
+from askkdb.llm.budget import Spent
+from askkdb.proposal import Param
+
+
+class Status(StrEnum):
+    ANSWERED = "answered"
+    CANNOT_ANSWER = "cannot_answer"
+    REFUSED = "refused"  # not allowed by policy
+    FAILED = "failed"  # allowed, but the database could not do it
+    AWAITING_APPROVAL = "awaiting_approval"
+    APPLIED = "applied"
+    REJECTED = "rejected"  # a person said no
+    EXPIRED = "expired"
+    STALE = "stale"  # the data changed after the preview
+
+
+class RunState(TypedDict, total=False):
+    question: str
+    actor: str
+    sql: str
+    params: list[dict[str, Any]]
+    parse: str
+    spent: dict[str, Any]
+    kind: str
+    approval_id: str
+    status: str
+    message: str
+    result: Annotated[dict[str, Any], UntrackedValue]
+
+
+class PendingApproval(BaseModel):
+    approval_id: str
+    expires_at: str
+    effects: Effects
+
+
+class Outcome(BaseModel):
+    """What the caller gets back after each turn."""
+
+    run_id: str
+    question: str
+    status: Status
+    message: str = ""
+    sql: str = ""
+    params: list[Param] = []
+    result: QueryResult | None = None
+    approval: PendingApproval | None = None
+    parse: str = ""
+    spent: Spent = Spent()

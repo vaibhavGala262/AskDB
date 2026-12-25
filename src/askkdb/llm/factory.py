@@ -1,9 +1,11 @@
 """Build the configured model client."""
 
+from collections.abc import Callable
+
 import httpx
 
 from askkdb.config import Settings
-from askkdb.llm.base import LLMAuthError, LLMClient
+from askkdb.llm.base import LLMAuthError, LLMClient, LLMRequest, LLMResponse
 from askkdb.llm.providers.gemini import GeminiClient
 from askkdb.llm.providers.groq import GroqClient
 
@@ -36,3 +38,20 @@ def model_name(settings: Settings, provider: str | None = None) -> str:
     provider = provider or settings.llm_provider
     model = settings.gemini_model if provider == "gemini" else settings.groq_model
     return f"{provider}/{model}"
+
+
+class LazyClient:
+    """Builds the real client on first use, so a missing key only matters when needed."""
+
+    def __init__(self, build: Callable[[], LLMClient], name: str) -> None:
+        self._build = build
+        self._name = name
+        self._client: LLMClient | None = None
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    def complete(self, request: LLMRequest) -> LLMResponse:
+        self._client = self._client or self._build()
+        return self._client.complete(request)

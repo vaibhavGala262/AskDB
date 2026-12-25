@@ -6,6 +6,7 @@ has a different answer for each reasonable meaning of "best".
 """
 
 import random
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import lru_cache
@@ -21,7 +22,7 @@ DATA_END = datetime(2026, 7, 1, tzinfo=UTC)  # exclusive
 LAST_MONTH_START = datetime(2026, 6, 1, tzinfo=UTC)
 
 # Resetting drops a schema, so refuse to run against anything we did not create.
-RESETTABLE_DATABASES = frozenset({"askkdb_target", "askkdb_test", "askkdb_test_b"})
+RESETTABLE_DATABASES = re.compile(r"askkdb_(target|test_gw\d)")
 
 BIG_SPENDER_REFUNDED = 1  # highest gross sales, most of it refunded
 FREQUENT_SMALL_BUYER = 2  # most orders, little money
@@ -37,6 +38,15 @@ LAST = ("Shah", "Miller", "Fischer", "Costa", "Tanaka", "Clark", "Iyer", "Silva"
 CATEGORIES = ("Electronics", "Books", "Home", "Sports", "Beauty")
 PLANS = {"basic": Decimal("9.00"), "plus": Decimal("19.00"), "pro": Decimal("49.00")}
 REASONS = ("damaged", "late delivery", "wrong item", "changed mind")
+
+_PRIMARY_KEYS = {
+    "customers": "customer_id",
+    "products": "product_id",
+    "subscriptions": "subscription_id",
+    "orders": "order_id",
+    "order_items": "order_item_id",
+    "refunds": "refund_id",
+}
 
 Row = tuple[Any, ...]
 
@@ -205,14 +215,20 @@ def reset_database(conninfo: str) -> dict[str, int]:
     """Rebuild the demo schema and data in one transaction. Returns row counts."""
     payloads = _copy_payloads()
     with psycopg.connect(conninfo) as conn:
-        if conn.info.dbname not in RESETTABLE_DATABASES:
+        if not RESETTABLE_DATABASES.fullmatch(conn.info.dbname):
             raise UnsafeResetError(f"refusing to reset database '{conn.info.dbname}'")
         conn.execute(_load_sql("schema.sql"))
         for table, payload in payloads.items():
             copy = sql.SQL("COPY shop.{} FROM STDIN").format(sql.Identifier(table))
             with conn.cursor().copy(copy) as writer:
                 writer.write(payload)
+        for table, rows in demo_data().items():
+            # The rows above brought their own ids, so new ones must start after them.
+            restart = sql.SQL("ALTER TABLE shop.{} ALTER {} RESTART WITH {}")
+            key = _PRIMARY_KEYS[table]
+            conn.execute(restart.format(sql.Identifier(table), sql.Identifier(key), len(rows) + 1))
         conn.execute(_load_sql("grants.sql"))
+        conn.execute(_load_sql("receipts.sql"))
     # Fresh statistics, so later query-cost checks are not based on empty tables.
     with psycopg.connect(conninfo, autocommit=True) as conn:
         names = sql.SQL(", ").join(sql.Identifier("shop", table) for table in payloads)

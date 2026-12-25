@@ -1,30 +1,58 @@
 """Command line entry point."""
 
+import getpass
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
 from typing import Annotated
 
 import typer
+from langgraph.checkpoint.memory import InMemorySaver
 from rich.console import Console
 from rich.markup import escape
 from rich.syntax import Syntax
-from rich.table import Table
+from rich.table import Column, Table
 
+from askkdb.agent.service import Agent, open_agent, prepare_control_database
+from askkdb.agent.state import Outcome, PendingApproval, Status
+from askkdb.approvals import ApprovalStore
 from askkdb.config import DbRole, get_settings
 from askkdb.db.executor import QueryResult
 from askkdb.db.seed import reset_database
 from askkdb.errors import USER_FACING
 from askkdb.evaluation import EVAL_DIR, evaluate, load_items
-from askkdb.llm.factory import build_client, build_fallback, model_name
+from askkdb.llm.factory import LazyClient, build_client, build_fallback, model_name
 from askkdb.llm.recorded import MissingRecordingError, RecordedLLM
-from askkdb.pipeline import ask as run_pipeline
 
 app = typer.Typer(no_args_is_help=True, help="Ask a database questions in plain English.")
 db_app = typer.Typer(no_args_is_help=True, help="Manage the demo database.")
 app.add_typer(db_app, name="db")
 console = Console()
 
+_COLOURS = {Status.ANSWERED: "green", Status.APPLIED: "green", Status.AWAITING_APPROVAL: "yellow"}
 
-def _print_result(result: QueryResult) -> None:
+
+@contextmanager
+def _friendly_errors() -> Iterator[None]:
+    try:
+        yield
+    except (*USER_FACING, MissingRecordingError) as exc:
+        console.print(f"[red]{escape(str(exc))}[/red]")
+        raise typer.Exit(1) from exc
+
+
+@contextmanager
+def _agent() -> Iterator[Agent]:
+    settings = get_settings()
+    prepare_control_database(settings)
+    # Approving a change never calls the model, so it must not need an API key.
+    llm = LazyClient(lambda: build_client(settings), model_name(settings))
+    with _friendly_errors(), open_agent(settings, llm, fallback=build_fallback(settings)) as agent:
+        yield agent
+
+
+def _show_rows(result: QueryResult) -> None:
     table = Table(*map(escape, result.columns))
     for row in result.rows:
         table.add_row(*("NULL" if value is None else escape(str(value)) for value in row))
@@ -33,22 +61,79 @@ def _print_result(result: QueryResult) -> None:
         console.print(f"[yellow]Only the first {len(result.rows)} rows are shown.[/yellow]")
 
 
+def _show_effects(approval: PendingApproval) -> None:
+    direct = approval.effects.direct
+    console.print("[yellow]This changes data. It has not run yet.[/yellow]")
+    for part in [direct, *approval.effects.knock_on]:
+        keys = ", ".join(key for key, _ in part.rows[:10])
+        more = ", ..." if len(part.rows) > 10 else ""
+        line = f"  {len(part.rows)} in {part.table} {part.action}"
+        if direct.action != "added":
+            line += f" (ids {keys}{more})"
+        if part is not direct:
+            line += "  <- not in the statement, caused by linked rows"
+        console.print(line, markup=False)
+
+
+def _show(outcome: Outcome) -> None:
+    if outcome.sql:
+        console.print(Syntax(outcome.sql, "sql", word_wrap=True))
+    if outcome.params:
+        console.print(", ".join(f"{p.name} = {p.value!r}" for p in outcome.params), markup=False)
+    if outcome.result:
+        _show_rows(outcome.result)
+    if outcome.approval:
+        _show_effects(outcome.approval)
+    if outcome.message:
+        colour = _COLOURS.get(outcome.status, "red")
+        console.print(f"[{colour}]{escape(outcome.message)}[/{colour}]")
+    console.print(f"[dim]run {outcome.run_id}, {outcome.spent.tokens} tokens[/dim]")
+
+
 @app.command()
 def ask(question: str) -> None:
-    """Ask one question."""
+    """Ask a question, or ask for a change."""
+    actor = getpass.getuser()
+    with _agent() as agent:
+        outcome = agent.ask(question, actor=actor)
+        _show(outcome)
+        if outcome.status is Status.AWAITING_APPROVAL:
+            if not console.is_terminal:
+                console.print(f"Approve with: askkdb approve {outcome.run_id}")
+                return
+            approved = typer.confirm("Make this change?", default=False)
+            outcome = agent.decide(outcome.run_id, approved=approved, actor=actor)
+            _show(outcome.model_copy(update={"sql": "", "params": []}))
+
+
+@app.command()
+def approve(run_id: str) -> None:
+    """Approve a waiting change."""
+    with _agent() as agent:
+        _show(agent.decide(run_id, approved=True, actor=getpass.getuser()))
+
+
+@app.command()
+def reject(run_id: str) -> None:
+    """Reject a waiting change."""
+    with _agent() as agent:
+        _show(agent.decide(run_id, approved=False, actor=getpass.getuser()))
+
+
+@app.command()
+def pending() -> None:
+    """List changes waiting for approval."""
     settings = get_settings()
-    try:
-        answer = run_pipeline(
-            question, build_client(settings), settings, fallback=build_fallback(settings)
+    prepare_control_database(settings)
+    # The full id, because it has to be copied into `approve`.
+    table = Table(Column("run", min_width=32), "asked by", "rows", "expires", "statement")
+    for item in ApprovalStore(settings).pending(datetime.now(UTC)):
+        rows = str(len(item.proposal.effects.direct.rows))
+        expires = f"{item.expires_at.astimezone():%H:%M}"
+        table.add_row(
+            item.run_id, escape(item.requested_by), rows, expires, escape(item.proposal.sql)
         )
-    except USER_FACING as exc:
-        console.print(f"[red]{escape(str(exc))}[/red]")
-        raise typer.Exit(1) from exc
-    console.print(Syntax(answer.sql, "sql", word_wrap=True))
-    if answer.params:
-        console.print(", ".join(f"{p.name} = {p.value!r}" for p in answer.params), markup=False)
-    _print_result(answer.result)
-    console.print(f"[dim]{answer.usage.total} tokens[/dim]")
+    console.print(table)
 
 
 @app.command("eval")
@@ -57,18 +142,17 @@ def run_eval(
     live: Annotated[bool, typer.Option(help="Call the real model for missing recordings.")] = False,
     delay: Annotated[float, typer.Option(help="Seconds between questions, for rate limits.")] = 0,
 ) -> None:
-    """Score the pipeline against questions with known answers."""
+    """Score the agent against questions with known answers."""
     settings = get_settings()
-    llm = RecordedLLM(
-        EVAL_DIR / "recordings", model_name(settings), build_client(settings) if live else None
-    )
-    try:
-        outcomes = evaluate(
-            load_items(split), lambda q: run_pipeline(q, llm, settings), settings, delay_s=delay
+    prepare_control_database(settings)
+    with _friendly_errors():
+        llm = RecordedLLM(
+            EVAL_DIR / "recordings", model_name(settings), build_client(settings) if live else None
         )
-    except MissingRecordingError as exc:
-        console.print(f"[red]{escape(str(exc))}[/red]")
-        raise typer.Exit(1) from exc
+        agent = Agent(settings, llm, InMemorySaver())
+        outcomes = evaluate(
+            load_items(split), lambda q: agent.ask(q, actor="eval"), settings, delay_s=delay
+        )
     table = Table("id", "ok", "tokens", "detail")
     for o in outcomes:
         # Failures on held-out questions stay hidden, so nobody tunes against them.
