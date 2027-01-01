@@ -5,6 +5,8 @@ decides whether it may run.
 
 > **The model proposes, the application authorises, PostgreSQL enforces.**
 
+![AskkDb in use: it asks what "best" means, understands a follow-up, turns down a request to drop a table, and waits for a second person to approve a delete](docs/demo.gif)
+
 ```text
 > askkdb ask "Who were our best 2 customers last month?"
 What should decide which customers come first?
@@ -116,6 +118,7 @@ docker compose --profile app run --rm migrate user add ana
 docker compose --profile app run --rm migrate user add boss --role approver
 ```
 
+The web page is at <http://127.0.0.1:8010/>: sign in with the API key that `user add` printed.
 API documentation is at <http://127.0.0.1:8010/docs> and the dashboard at
 <http://127.0.0.1:3010/d/askkdb>. [docs/RUNBOOK.md](docs/RUNBOOK.md) covers alerts, backup and
 restore.

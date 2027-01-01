@@ -2,6 +2,13 @@
 
 Each version is a git tag.
 
+## v14 - A web page
+
+**Added**
+- A web page at `/`, served by the API: ask questions and follow-ups, answer what it asks back, see
+  the SQL and the safety decision, report a wrong answer, and approve or reject changes.
+- `GET /v1/me`, so the page knows who is signed in.
+
 ## v13.1 - First live result for follow-ups
 
 **Added**

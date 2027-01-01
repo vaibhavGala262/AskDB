@@ -4,12 +4,13 @@ import math
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
 import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, Field
@@ -82,6 +83,22 @@ _STATUS_CODES: list[tuple[type[Exception], int]] = [
 ]
 
 
+_WEB = Path(__file__).parent / "web"
+_PAGE_FILES = {"index.html": "text/html", "app.css": "text/css", "app.js": "text/javascript"}
+# The page loads nothing from anywhere else and runs no inline script.
+_PAGE_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; "
+    "base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-cache",
+}
+
+
+def _page_file(name: str) -> FileResponse:
+    return FileResponse(_WEB / name, media_type=_PAGE_FILES[name], headers=_PAGE_HEADERS)
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -150,7 +167,22 @@ def create_app(
     for kind in (*USER_FACING, WorkflowError, ReportError):
         app.add_exception_handler(kind, expected)
 
+    @app.get("/", include_in_schema=False)
+    def page() -> FileResponse:
+        """The web page. It holds no data: everything it shows needs an API key."""
+        return _page_file("index.html")
+
+    @app.get("/web/{name}", include_in_schema=False)
+    def page_file(name: str) -> FileResponse:
+        if name not in _PAGE_FILES:
+            raise HTTPException(404, "Not found.")
+        return _page_file(name)
+
     # Plain `def` endpoints: FastAPI runs them in threads, which suits blocking work.
+
+    @app.get("/v1/me")
+    def who_am_i(user: Caller) -> User:
+        return user
 
     @app.post("/v1/questions")
     def ask(body: Question, user: Caller, agent: TheAgent) -> Outcome:

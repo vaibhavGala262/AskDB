@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AskkDb</title>
+  <meta name="description" content="Ask a PostgreSQL database in plain English, with the SQL and the safety decision shown.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2317212b'/%3E%3Cpath d='M4 4h8M4 8h8M4 12h5' stroke='%23fff' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+  <noscript><p class="notice">AskkDb needs JavaScript. You can also use the command line, or the API at /docs.</p></noscript>
+
+  <main id="signin" class="signin" hidden>
+    <h1>AskkDb</h1>
+    <p class="lede">Ask your database in plain English.</p>
+    <ol class="principle">
+      <li><b>The model proposes.</b> It writes the SQL.</li>
+      <li><b>The application authorises.</b> Ordinary code checks it.</li>
+      <li><b>PostgreSQL enforces.</b> Questions run read-only.</li>
+    </ol>
+    <form id="signin-form">
+      <label for="key">Your API key</label>
+      <div class="field">
+        <input id="key" type="password" autocomplete="off" spellcheck="false" required placeholder="askk_…">
+        <button class="primary" type="submit">Sign in</button>
+      </div>
+      <p id="signin-error" class="error-text" role="alert"></p>
+      <p class="hint">Create one with <code>askkdb user add yourname</code>. It is kept in this tab only.</p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="bar">
+      <span class="wordmark">AskkDb</span>
+      <nav aria-label="Views">
+        <a href="#ask" data-view="ask">Ask</a>
+        <a href="#approvals" data-view="approvals" id="approvals-link" hidden>Approvals <span id="approvals-count" class="count"></span></a>
+      </nav>
+      <span class="who"><span id="who-name"></span> <span id="who-role" class="muted"></span></span>
+      <button id="signout" class="quiet" type="button">Sign out</button>
+    </header>
+
+    <main id="view-ask" class="column">
+      <section id="empty" class="empty">
+        <h1>What do you want to know?</h1>
+        <p class="muted">Every answer shows how it was understood, the SQL that ran, and what the safety check decided.</p>
+        <ul class="examples">
+          <li><button type="button" data-q="How many customers do we have?">How many customers do we have?</button><span class="muted">a plain count</span></li>
+          <li><button type="button" data-q="Who were our best 2 customers last month?">Who were our best 2 customers last month?</button><span class="muted">asks you what “best” means</span></li>
+          <li><button type="button" data-q="What was our revenue last month?">What was our revenue last month?</button><span class="muted">uses the business definition</span></li>
+          <li><button type="button" data-q="Delete refund number 5.">Delete refund number 5.</button><span class="muted">waits for approval</span></li>
+        </ul>
+      </section>
+      <ol id="runs" class="runs" aria-live="polite"></ol>
+      <form id="composer" class="composer">
+        <label class="follow" id="follow" hidden><input type="checkbox" id="follow-on" checked> <span>Follow up on <q id="follow-text"></q></span></label>
+        <div class="field">
+          <label class="sr" for="question">Your question</label>
+          <textarea id="question" rows="1" maxlength="2000" placeholder="Ask about customers, orders, revenue…" required></textarea>
+          <button class="primary" type="submit" id="send">Ask</button>
+        </div>
+      </form>
+    </main>
+
+    <main id="view-approvals" class="column" hidden>
+      <h1>Changes waiting for a decision</h1>
+      <p class="muted">Approving applies exactly the rows listed. If the data changes first, nothing happens.</p>
+      <div id="approvals" aria-live="polite"></div>
+    </main>
+  </div>
+  <script src="/web/app.js"></script>
+</body>
+</html>

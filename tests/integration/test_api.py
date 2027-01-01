@@ -183,3 +183,20 @@ def test_keys_are_not_stored(seeded: Settings, people: dict) -> None:
     with psycopg.connect(seeded.conninfo(DbRole.CONTROL)) as conn:
         rows = conn.execute("SELECT u::text FROM users u").fetchall()
     assert rows and key not in str(rows)
+
+
+def test_the_web_page_is_public_but_its_data_is_not(
+    serve: Callable[..., TestClient], people: dict
+) -> None:
+    client = serve()
+    page = client.get("/")
+    assert page.status_code == 200 and "AskkDb" in page.text
+    assert "default-src 'self'" in page.headers["content-security-policy"]
+    assert client.get("/web/app.js").status_code == 200
+    assert client.get("/web/app.css").status_code == 200
+    assert client.get("/web/other.py").status_code == 404
+    assert client.get("/v1/me").status_code == 401
+    assert client.get("/v1/me", headers=people["boss"]).json() == {
+        "name": "boss",
+        "role": "approver",
+    }
